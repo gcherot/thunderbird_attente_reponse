@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Réglages — Attente de réponse</title>
+<link rel="stylesheet" href="common.css">
+<style>body { max-width: 720px; padding: 20px 24px 40px; }</style>
+</head>
+<body>
+  <h1>Attente de réponse</h1>
+  <p class="intro">
+    Chaque message que vous envoyez est analysé. S'il contient une question,
+    il reçoit une étiquette dans votre dossier « Envoyés ». L'étiquette
+    disparaît dès que votre correspondant répond.
+  </p>
+
+  <h2>Rappels</h2>
+
+  <div class="field">
+    <label class="title" for="delayDays">Délai avant rappel</label>
+    <input type="number" id="delayDays" min="1" max="365"> jours
+    <div class="hint">Temps laissé à votre correspondant avant que le message ne soit signalé.</div>
+  </div>
+
+  <div class="field">
+    <label class="title" for="snoozeDays">Durée d'un report</label>
+    <input type="number" id="snoozeDays" min="1" max="365"> jours
+    <div class="hint">Appliquée quand vous cliquez sur « Reporter » dans un rappel.</div>
+  </div>
+
+  <div class="field">
+    <label class="title" for="reminderMode">Forme du rappel</label>
+    <select id="reminderMode">
+      <option value="window">Fenêtre listant les messages</option>
+      <option value="notification">Notification du système</option>
+    </select>
+    <div class="hint">Les rappels ne peuvent apparaître que lorsque Thunderbird est ouvert.</div>
+  </div>
+
+  <div class="field">
+    <label class="title" for="checkIntervalMinutes">Fréquence des vérifications</label>
+    <input type="number" id="checkIntervalMinutes" min="1" max="1440"> minutes
+    <div class="hint">Recherche des réponses reçues et des délais dépassés.</div>
+  </div>
+
+  <h2>Détection des questions</h2>
+
+  <div class="check">
+    <input type="checkbox" id="requireSentenceEnd">
+    <label for="requireSentenceEnd">Le point d'interrogation doit terminer une phrase
+      <div class="hint">Évite de réagir à un « ? » collé au milieu d'un mot ou d'un code.</div>
+    </label>
+  </div>
+
+  <div class="check">
+    <input type="checkbox" id="ignoreUrls">
+    <label for="ignoreUrls">Ignorer les points d'interrogation des liens et des adresses e-mail</label>
+  </div>
+
+  <div class="check">
+    <input type="checkbox" id="checkSubject">
+    <label for="checkSubject">Analyser aussi l'objet du message</label>
+  </div>
+
+  <div class="check">
+    <input type="checkbox" id="confirmBeforeTracking">
+    <label for="confirmBeforeTracking">Demander confirmation après l'envoi
+      <div class="hint">Une petite fenêtre vous demande si le message attend vraiment une réponse.
+        C'est le réglage le plus sûr contre les fausses détections.</div>
+    </label>
+  </div>
+
+  <div class="field">
+    <label class="title" for="extraCutMarkers">Marqueurs de coupe supplémentaires</label>
+    <textarea id="extraCutMarkers" spellcheck="false"></textarea>
+    <div class="hint">
+      Un marqueur par ligne. Tout ce qui suit une ligne commençant par l'un
+      d'eux est ignoré. Les citations, les signatures séparées par « -- » et
+      les messages transférés sont déjà écartés automatiquement.
+    </div>
+  </div>
+
+  <h2>Détection des réponses</h2>
+
+  <div class="check">
+    <input type="checkbox" id="looseReplyMatch">
+    <label for="looseReplyMatch">Accepter aussi « même objet et même correspondant »
+      <div class="hint">Utile avec les logiciels de messagerie qui n'ajoutent pas
+        les en-têtes de conversation. Très légèrement moins précis.</div>
+    </label>
+  </div>
+
+  <h2>Étiquette</h2>
+
+  <div class="field">
+    <label class="title" for="tagName">Nom affiché</label>
+    <input type="text" id="tagName">
+  </div>
+
+  <div class="field">
+    <label class="title" for="tagColor">Couleur</label>
+    <input type="text" id="tagColor" placeholder="#E07B39" spellcheck="false">
+    <div class="hint">Code hexadécimal, par exemple #E07B39.</div>
+  </div>
+
+  <div class="footer">
+    <button class="primary" id="save">Enregistrer</button>
+    <button id="reset">Rétablir les valeurs par défaut</button>
+    <span class="saved" id="status"></span>
+  </div>
+
+  <script src="analyzer.js"></script>
+  <script src="options.js"></script>
+</body>
+</html>

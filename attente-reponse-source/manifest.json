@@ -1,0 +1,43 @@
+{
+  "manifest_version": 3,
+  "name": "Attente de réponse",
+  "version": "1.0.0",
+  "description": "Marque les messages envoyés qui posent une question, rappelle ceux restés sans réponse, et retire la marque dès que votre correspondant répond.",
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "attente-reponse@local.addon",
+      "strict_min_version": "128.0"
+    }
+  },
+  "permissions": [
+    "accountsRead",
+    "messagesRead",
+    "messagesUpdate",
+    "messagesTags",
+    "compose",
+    "storage",
+    "alarms",
+    "notifications",
+    "menus"
+  ],
+  "background": {
+    "scripts": ["analyzer.js", "background.js"]
+  },
+  "action": {
+    "default_title": "Attente de réponse",
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icons/icon-16.png",
+      "32": "icons/icon-32.png"
+    }
+  },
+  "options_ui": {
+    "page": "options.html",
+    "open_in_tab": true
+  },
+  "icons": {
+    "32": "icons/icon-32.png",
+    "48": "icons/icon-48.png",
+    "64": "icons/icon-64.png"
+  }
+}

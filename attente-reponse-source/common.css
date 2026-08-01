@@ -1,0 +1,134 @@
+:root {
+  color-scheme: light dark;
+  --ar-accent: #E07B39;
+  --ar-line: color-mix(in srgb, CanvasText 18%, Canvas);
+  --ar-muted: color-mix(in srgb, CanvasText 55%, Canvas);
+  --ar-soft: color-mix(in srgb, CanvasText 5%, Canvas);
+  --ar-late: #C0392B;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  padding: 14px 16px;
+  font: message-box;
+  font-size: 13px;
+  line-height: 1.45;
+  background: Canvas;
+  color: CanvasText;
+}
+
+h1 {
+  margin: 0 0 4px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+h2 {
+  margin: 22px 0 8px;
+  font-size: 13px;
+  font-weight: 600;
+  padding-bottom: 5px;
+  border-bottom: 1px solid var(--ar-line);
+}
+
+p.intro {
+  margin: 0 0 14px;
+  color: var(--ar-muted);
+}
+
+/* --- Liste de messages suivis --- */
+ul.items { list-style: none; margin: 0; padding: 0; }
+
+li.item {
+  padding: 10px 12px;
+  margin-bottom: 8px;
+  border: 1px solid var(--ar-line);
+  border-left: 3px solid var(--ar-accent);
+  border-radius: 5px;
+  background: var(--ar-soft);
+}
+
+li.item.late { border-left-color: var(--ar-late); }
+li.item.done { border-left-color: var(--ar-line); opacity: 0.6; }
+
+.subject {
+  font-weight: 600;
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.meta {
+  color: var(--ar-muted);
+  font-size: 12px;
+  margin-top: 2px;
+  overflow-wrap: anywhere;
+}
+
+.badge-late {
+  color: var(--ar-late);
+  font-weight: 600;
+}
+
+.actions {
+  margin-top: 8px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+button {
+  font: message-box;
+  font-size: 12px;
+  padding: 4px 10px;
+  border: 1px solid var(--ar-line);
+  border-radius: 4px;
+  background: ButtonFace;
+  color: ButtonText;
+  cursor: pointer;
+}
+
+button:hover { background: color-mix(in srgb, CanvasText 8%, ButtonFace); }
+button:focus-visible { outline: 2px solid var(--ar-accent); outline-offset: 1px; }
+button.primary { background: var(--ar-accent); color: #fff; border-color: transparent; }
+button.primary:hover { background: color-mix(in srgb, #000 12%, var(--ar-accent)); }
+
+.empty {
+  padding: 24px 8px;
+  text-align: center;
+  color: var(--ar-muted);
+}
+
+/* --- Formulaire de réglages --- */
+.field { margin-bottom: 14px; max-width: 620px; }
+.field label.title { display: block; font-weight: 600; margin-bottom: 3px; }
+.field .hint { color: var(--ar-muted); font-size: 12px; margin-top: 3px; }
+
+input[type="number"], input[type="text"], select, textarea {
+  font: message-box;
+  font-size: 13px;
+  padding: 4px 6px;
+  border: 1px solid var(--ar-line);
+  border-radius: 4px;
+  background: Field;
+  color: FieldText;
+}
+
+input[type="number"] { width: 90px; }
+input[type="text"], select, textarea { width: 100%; max-width: 420px; }
+textarea { min-height: 68px; resize: vertical; }
+
+.check { display: flex; gap: 8px; align-items: flex-start; margin-bottom: 10px; }
+.check input { margin-top: 3px; }
+
+.footer {
+  margin-top: 20px;
+  padding-top: 14px;
+  border-top: 1px solid var(--ar-line);
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.saved { color: var(--ar-muted); font-size: 12px; }
