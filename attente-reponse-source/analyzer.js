@@ -8,8 +8,9 @@
    Les citations sont retirées, où qu'elles soient, et le texte écrit
    au-dessus, entre et en dessous est gardé : la question posée par le
    correspondant, citée dans la réponse, ne doit pas être prise pour
-   celle de l'utilisateur. Une signature est écartée jusqu'à la citation
-   suivante ; tout ce qui suit un message transféré est écarté.
+   celle de l'utilisateur. La signature du compte est écartée ; après une
+   ligne « -- », tout est écarté jusqu'à la citation suivante. Tout ce qui
+   suit un message transféré est écarté.
 
    Pure text functions: no Thunderbird API, no storage, no network.
    DOMParser only reads the HTML body; the message is never modified.
@@ -117,23 +118,35 @@ function arDropAttribution(lines) {
   }
 }
 
-/* --- Retirer la signature configurée dans le compte --------------- */
-function arStripSignatureText(text, signatureText) {
+/* --- Retirer la signature configurée dans le compte ---------------
+   Seul un bloc de lignes égal à la signature entière est effacé, sans
+   tenir compte des lignes vides ni des espaces en trop : une ligne qui
+   ressemble au début de la signature, ou un texte écrit dessous, est
+   gardé. Une signature modifiée à la main n'est donc pas reconnue. */
+function arStripSignatureText(text, signatureText, ignoreLinks) {
   if (!signatureText) return text;
 
-  // On coupe à la ligne identique à la première ligne significative de la
-  // signature. Appelée pour chaque partie séparément : une signature placée
-  // au-dessus d'une citation n'efface pas la suite.
   const clean = line => line.replace(/\s+/g, " ").trim();
-  const sigLine = arHtmlToOwnText(signatureText)
-    .split(/\r?\n/)
-    .map(clean)
-    .find(l => l.length >= 4);
-  if (!sigLine) return text;
+  const lines = text.split(/\r?\n/);
+  const filled = lines
+    .map((line, index) => ({ index, text: clean(line) }))
+    .filter(line => line.text);
 
-  const lines = text.split("\n");
-  const at = lines.findIndex(l => clean(l) === sigLine);
-  return at < 0 ? text : lines.slice(0, at).join("\n");
+  // La signature peut être en texte brut ou en HTML. En texte brut,
+  // « <paul@exemple.fr> » serait pris pour une balise : la comparer
+  // d'abord telle quelle.
+  for (const version of [signatureText, arHtmlToOwnText(signatureText, ignoreLinks)]) {
+    const signature = version.split(/\r?\n/).map(clean).filter(Boolean);
+    if (!signature.length) continue;
+
+    for (let i = 0; i + signature.length <= filled.length; i++) {
+      if (signature.every((line, j) => filled[i + j].text === line)) {
+        const last = filled[i + signature.length - 1];
+        lines.fill("", filled[i].index, last.index + 1);
+      }
+    }
+  }
+  return lines.join("\n");
 }
 
 /* --- Détection de la question ------------------------------------- */
@@ -156,13 +169,15 @@ function arHasQuestion(text, settings) {
 /* --- Point d'entrée : analyse d'un message en cours de rédaction --- */
 function arAnalyzeBody(body, plainTextBody, isPlainText, settings, signatureText) {
   const usePlain = isPlainText === true || (!body && !!plainTextBody);
+  const ignoreLinks = !usePlain && settings.ignoreUrls;
   const text = usePlain
     ? String(plainTextBody || "")
-    : arHtmlToOwnText(body, settings.ignoreUrls);
+    : arHtmlToOwnText(body, ignoreLinks);
 
-  return arOwnParts(text.split(/\r?\n/), settings.extraCutMarkers)
-    .map(part => arStripSignatureText(part, signatureText))
-    .join("\n");
+  // Avant de séparer les parties : la signature peut contenir une ligne
+  // qui serait prise pour un marqueur de coupe.
+  const unsigned = arStripSignatureText(text, signatureText, ignoreLinks);
+  return arOwnParts(unsigned.split("\n"), settings.extraCutMarkers).join("\n");
 }
 
 function arAnalyzeCompose(details, settings, signatureText) {
