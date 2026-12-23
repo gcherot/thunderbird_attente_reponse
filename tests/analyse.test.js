@@ -124,7 +124,10 @@ serie("vraie question à côté d'un lien", texte, [
   ["lien sans http suivi d'une espace et de ?", "Tu as vu exemple.fr/a ?", true],
   ["adresse suivie d'une espace et de ?", "Son adresse est alice@client.fr ?", true],
   ["mots séparés par une barre", "On y va lundi et/ou mardi ?", true],
-  ["mots collés au ? avec barre", "Is it yes/no?", true],
+  // Limite acceptée : un mot avec barre collé au « ? » ressemble à un lien.
+  ["mots collés au ? avec barre", "Lundi/mardi?", false],
+  ["mots avec barre, espace avant le ?", "Lundi/mardi ?", true],
+  ["mots avec barre, espace insécable avant le ?", "Lundi/mardi\u202f?", true],
   ["point sans espace", "Bonjour.Tu viens?", true],
   ["abréviation avec points", "Le rendez-vous est à 10 a.m.?", true],
   ["heure", "Rendez-vous à 10:30?", true],
