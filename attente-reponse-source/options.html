@@ -120,6 +120,38 @@
     <span class="saved" id="status"></span>
   </div>
 
+  <h2>Exporter et importer</h2>
+
+  <p class="intro">
+    Pour garder vos messages suivis en changeant d'ordinateur : exportez-les
+    dans un fichier, puis importez ce fichier sur l'autre ordinateur.
+  </p>
+
+  <div class="field">
+    <button id="export">Exporter…</button>
+    <div class="hint">Le fichier contient les messages en attente de réponse et les
+      réglages enregistrés.</div>
+    <div class="hint"><strong>Attention :</strong> l'objet des messages et les adresses des
+      destinataires y sont écrits en clair. Conservez ce fichier en lieu sûr.</div>
+  </div>
+
+  <div class="field">
+    <button id="import">Importer…</button>
+    <input type="file" id="importFile" accept=".json" hidden>
+    <div class="hint">Les messages du fichier s'ajoutent à votre liste. Ceux qui y sont
+      déjà ne sont pas modifiés.</div>
+  </div>
+
+  <div class="check">
+    <input type="checkbox" id="importSettings" checked>
+    <label for="importSettings">Reprendre aussi les réglages du fichier
+      <div class="hint">Ils remplacent vos réglages actuels.</div>
+    </label>
+  </div>
+
+  <p id="transferStatus" role="status"></p>
+
+  <script src="common.js"></script>
   <script src="analyzer.js"></script>
   <script src="options.js"></script>
 </body>
