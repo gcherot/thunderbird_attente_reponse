@@ -671,7 +671,11 @@ const AR_COMMANDS = {
     const pending = (await messenger.storage.local.get(key))[key];
     await messenger.storage.local.remove(key);
     if (!pending) return { ok: false };
-    if (accept) await arTrack(id, pending.info, await arGetSettings());
+    if (accept) {
+      // Partir de l'heure d'envoi : une réponse a pu arriver avant ce clic.
+      const info = { ...pending.info, sentAt: pending.at };
+      await arTrack(id, info, await arGetSettings());
+    }
     return { ok: true };
   },
 
