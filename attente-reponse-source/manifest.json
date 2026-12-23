@@ -23,7 +23,7 @@
     "menus"
   ],
   "background": {
-    "scripts": ["common.js", "analyzer.js", "background.js"]
+    "scripts": ["common.js", "analyzer.js", "transfer.js", "background.js"]
   },
   "action": {
     "default_title": "Attente de réponse",
