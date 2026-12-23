@@ -14,6 +14,23 @@ const AR_FMT_TIME = new Intl.DateTimeFormat("fr-FR", {
   hour: "2-digit", minute: "2-digit"
 });
 
+/* Un double clic ou une touche Entrée maintenue ne compte qu'une fois,
+   pour tous les boutons de la page. La liste est reconstruite après
+   chaque action : sans cela, la répétition agirait une seconde fois, ou
+   sur la ligne suivante, remontée sous le pointeur.
+   `detail` est le rang du clic dans une série rapide (0 au clavier).
+   Écoute en phase de capture (`true`), donc avant celle des boutons. */
+function arIgnoreRepeat(ev) {
+  const repeated = ev.type === "click"
+    ? ev.detail > 1
+    : ev.key === "Enter" && ev.repeat;
+  if (!repeated) return;
+  ev.preventDefault();
+  ev.stopPropagation();
+}
+document.addEventListener("click", arIgnoreRepeat, true);
+document.addEventListener("keydown", arIgnoreRepeat, true);
+
 /* Écart en jours de calendrier, et non en tranches de 24 h : un message
    envoyé hier soir est « envoyé hier » dès ce matin. */
 function arCalendarDays(from, to) {
@@ -183,7 +200,7 @@ function arCreateList(options) {
     li.append(menu);
 
     rows.set(id, {
-      menu, arrow, input, error, snoozeButton, defaultDays,
+      menu, arrow, input, error, defaultDays,
       controls: { openButton, snoozeButton, arrow, doneButton, untrackButton }
     });
     return li;
