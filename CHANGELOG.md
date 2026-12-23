@@ -28,6 +28,21 @@ vos réglages aussi, si vous installez cette version par-dessus l'ancienne.
 - Les réponses automatiques (absence, accusé de lecture) ne comptent pas
   comme des réponses.
 
+**L'étiquette**
+
+- L'étiquette « En attente de réponse » est maintenant réellement créée.
+  Les versions précédentes n'y parvenaient pas.
+- Elle est aussi posée sur les messages que vous suiviez déjà.
+- L'extension a besoin pour cela d'une nouvelle autorisation : lire la
+  liste des étiquettes. Thunderbird peut vous demander de l'accepter lors
+  de la mise à jour.
+
+**La liste et le rappel**
+
+- Un double clic sur « Reporter » ne reporte plus deux fois. De même, un
+  double clic sur « Réponse reçue » ou « Ne plus suivre » n'agit plus sur
+  le message suivant.
+
 **Après l'envoi**
 
 - Si vous confirmez le suivi tardivement, une réponse déjà arrivée est
