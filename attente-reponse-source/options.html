@@ -13,6 +13,11 @@
     il reçoit une étiquette dans votre dossier « Envoyés ». L'étiquette
     disparaît dès que votre correspondant répond.
   </p>
+  <p class="intro">
+    Un message envoyé avec « Envoyer plus tard » n'est pas suivi
+    automatiquement : une fois parti, vous pouvez le suivre par un clic droit
+    dans la liste des messages.
+  </p>
 
   <h2>Rappels</h2>
 
@@ -47,14 +52,17 @@
 
   <div class="check">
     <input type="checkbox" id="requireSentenceEnd">
-    <label for="requireSentenceEnd">Le point d'interrogation doit terminer une phrase
-      <div class="hint">Évite de réagir à un « ? » collé au milieu d'un mot ou d'un code.</div>
+    <label for="requireSentenceEnd">Ignorer un « ? » suivi d'une lettre ou d'un chiffre
+      <div class="hint">Évite de réagir à un « ? » placé au milieu d'un mot ou d'un code.</div>
     </label>
   </div>
 
   <div class="check">
     <input type="checkbox" id="ignoreUrls">
-    <label for="ignoreUrls">Ignorer les points d'interrogation des liens et des adresses e-mail</label>
+    <label for="ignoreUrls">Ignorer les points d'interrogation des liens et des adresses e-mail
+      <div class="hint">Le texte d'un lien est ignoré, ainsi que tout mot contenant « / » ou « @ »,
+        ou commençant par « www. ».</div>
+    </label>
   </div>
 
   <div class="check">
@@ -75,8 +83,9 @@
     <textarea id="extraCutMarkers" spellcheck="false"></textarea>
     <div class="hint">
       Un marqueur par ligne. Tout ce qui suit une ligne commençant par l'un
-      d'eux est ignoré. Les citations, les signatures séparées par « -- » et
-      les messages transférés sont déjà écartés automatiquement.
+      d'eux est ignoré. Les citations, les signatures séparées par « -- »
+      (jusqu'à la citation suivante) et les messages transférés sont déjà
+      écartés automatiquement.
     </div>
   </div>
 

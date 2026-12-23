@@ -51,7 +51,6 @@ li.item {
 }
 
 li.item.late { border-left-color: var(--ar-late); }
-li.item.done { border-left-color: var(--ar-line); opacity: 0.6; }
 
 .subject {
   font-weight: 600;

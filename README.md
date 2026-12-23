@@ -3,7 +3,7 @@
 Marque les messages envoyés qui posent une question, rappelle ceux restés
 sans réponse, et retire la marque dès que votre correspondant répond.
 
-Testée pour Thunderbird 140 ESR. Écrite en Manifest V3, sans version
+Prévue pour Thunderbird 128 et suivants. Écrite en Manifest V3, sans version
 maximale déclarée : elle continuera de fonctionner sur les versions
 suivantes tant que les API utilisées ne changent pas.
 
@@ -16,11 +16,6 @@ suivantes tant que les API utilisées ne changent pas.
 4. Choisissez `attente-reponse-1.0.0.xpi`.
 5. Acceptez les autorisations demandées.
 
-Si Thunderbird refuse le fichier en le disant « corrompu », c'est le
-contrôle de signature. Menu ☰ → Paramètres → Général → tout en bas,
-**Éditeur de configuration** → cherchez `xpinstall.signatures.required`
-et passez-le à `false`, puis recommencez.
-
 Pour développer sans réinstaller à chaque fois : Modules complémentaires
 → roue dentée → **Déboguer des modules** → **Charger un module
 temporaire** → sélectionnez `manifest.json` dans le dossier source.
@@ -28,11 +23,19 @@ temporaire** → sélectionnez `manifest.json` dans le dossier source.
 ## Fonctionnement
 
 **À l'envoi.** Le corps du message est analysé. Seul le texte que vous
-avez écrit compte : tout ce qui suit une citation, une ligne
-d'attribution (« Le 12/03/2026, X a écrit : »), un séparateur de
-signature `--`, un message transféré ou un séparateur Outlook ou Gmail
-est écarté. Si ce texte contient un point d'interrogation, le message
-reçoit l'étiquette **En attente de réponse** dans « Envoyés ».
+avez écrit compte, qu'il soit placé au-dessus, entre ou en dessous des
+citations. Les citations et leur ligne d'attribution (« Le 12/03/2026,
+X a écrit : ») sont ignorées. La signature de votre compte est écartée,
+même sans `--`, si vous ne l'avez pas modifiée dans le message ; ce que
+vous écrivez dessous reste analysé. Après une ligne `--`, tout est écarté
+jusqu'à la citation suivante. Tout ce qui suit un message transféré ou un
+séparateur Outlook ou Gmail est écarté.
+
+Si votre texte contient un point d'interrogation, le message reçoit
+l'étiquette **En attente de réponse** dans « Envoyés ». Les points
+d'interrogation des liens ne comptent pas : l'extension ignore le texte
+d'un lien, ainsi que tout mot contenant « / » ou « @ », ou commençant par
+« www. ».
 
 **Au bout du délai.** Par défaut sept jours. Une fenêtre liste les
 messages concernés, avec pour chacun : ouvrir, reporter, marquer comme
@@ -57,6 +60,24 @@ Le plus utile si vous constatez de fausses détections : cochez
 alors, uniquement quand une question a été repérée, si le message attend
 vraiment une réponse.
 
+## Permissions
+
+| Permission | Utilité |
+|---|---|
+| `accountsRead` | connaître vos propres adresses, pour ignorer vos messages ; reconnaître le dossier « Envoyés » ; lire votre signature, pour l'écarter |
+| `messagesRead` | retrouver les messages envoyés, lire les en-têtes des réponses |
+| `messagesUpdate` | poser ou retirer l'étiquette |
+| `messagesTags`, `messagesTagsList` | créer l'étiquette, vérifier si elle existe |
+| `compose` | lire le message au moment de l'envoi, sans le modifier |
+| `storage` | garder les réglages et la liste des suivis, sur votre ordinateur |
+| `alarms` | vérifier régulièrement |
+| `notifications` | rappel sous forme de notification |
+| `menus` | clic droit « Suivre » / « Ne plus suivre » |
+
+L'extension ne fait aucune requête réseau et ne transmet aucune donnée.
+Seule l'étiquette posée sur vos messages envoyés peut être synchronisée
+par Thunderbird avec votre serveur de messagerie.
+
 ## Limites connues
 
 - Les rappels n'apparaissent que si Thunderbird est ouvert. Si le délai
@@ -67,28 +88,35 @@ vraiment une réponse.
   minute pendant deux heures.
 - Une réponse envoyée depuis une autre adresse que celle du
   destinataire, et avec un objet modifié, ne sera pas reconnue.
+- Un message envoyé avec « Envoyer plus tard » n'est pas suivi
+  automatiquement. Une fois qu'il est parti, vous pouvez le suivre à la
+  main : clic droit sur le message dans « Envoyés » → « Suivre la réponse
+  à ce message ».
+- Ce que vous écrivez sous un séparateur de signature `--` n'est pas
+  analysé, jusqu'à la citation suivante.
+- Une signature modifiée à la main dans le message, sans `--`, n'est pas
+  reconnue : une question qu'elle contient est prise pour la vôtre.
+- Une question collée à un mot avec barre (« Lundi/mardi? ») ou écrite dans
+  le texte d'un lien n'est pas repérée.
+- Une réponse d'absence qui ne se signale pas comme automatique est prise
+  pour une vraie réponse.
+- Une confirmation laissée sans réponse est oubliée au bout d'un jour, ou
+  au prochain démarrage de Thunderbird. Le message n'est alors pas suivi.
 
 ## Publier cette extension
 
-Trois choses à changer avant de publier, toutes dans `manifest.json` :
-
-1. **L'identifiant.** `browser_specific_settings.gecko.id` vaut
-   `attente-reponse@local.addon`. Remplacez-le par un identifiant que
-   vous contrôlez, par exemple `attente-reponse@votredomaine.fr`. Il
-   doit être unique et ne plus jamais changer ensuite.
-2. **L'auteur.** Ajoutez une clé `"author": "Votre nom"`.
-3. **La licence.** Le fichier `LICENSE` fourni est la licence MIT et
-   contient un `[VOTRE NOM]` à compléter, ainsi que l'année. Beaucoup
-   d'extensions Thunderbird utilisent plutôt la MPL 2.0 : si vous la
-   préférez, remplacez le fichier par le texte officiel disponible sur
-   `mozilla.org/MPL/2.0/`.
+L'identifiant, l'auteur (dans `manifest.json`) et la licence MIT (dans
+`LICENSE`) sont remplis. L'identifiant,
+`gcherot.attente-reponse@addons.thunderbird.net`, ne doit plus jamais
+changer une fois l'extension publiée.
 
 Pour construire le `.xpi`, compressez le **contenu** du dossier (pas le
-dossier lui-même) et renommez l'archive en `.xpi` :
+dossier lui-même), sans `README.md` ni fichiers cachés :
 
 ```
 cd attente-reponse-source
-zip -r -X ../attente-reponse-1.0.0.xpi . -x '.*'
+rm -f ../attente-reponse-1.0.0.xpi
+zip -r -X ../attente-reponse-1.0.0.xpi . -x README.md '.*' '*/.*'
 ```
 
 Pour un dépôt public, le code est déjà lisible tel quel : pas de
@@ -110,9 +138,12 @@ projet, et ne l'a pas approuvé.
 | `manifest.json` | déclaration de l'extension et permissions |
 | `analyzer.js` | isolement du texte propre à l'utilisateur, détection de la question |
 | `background.js` | suivi, étiquetage, détection des réponses, rappels |
+| `common.js` | calcul des délais et clés de stockage, partagés entre les pages |
 | `popup.html` / `popup.js` | liste des messages suivis |
 | `reminder.html` / `reminder.js` | fenêtre de rappel |
 | `confirm.html` / `confirm.js` | confirmation après envoi |
 | `options.html` / `options.js` | réglages |
-| `ui.js` / `common.css` | affichage partagé |
-| `LICENSE` | licence MIT, à compléter avant publication |
+| `ui.js` | affichage des listes, partagé par `popup` et `reminder` |
+| `common.css` | style partagé |
+| `icons/` | icônes |
+| `LICENSE` | licence MIT |

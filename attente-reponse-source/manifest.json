@@ -3,9 +3,10 @@
   "name": "Attente de réponse",
   "version": "1.0.0",
   "description": "Marque les messages envoyés qui posent une question, rappelle ceux restés sans réponse, et retire la marque dès que votre correspondant répond.",
+  "author": "Guénolé CHEROT",
   "browser_specific_settings": {
     "gecko": {
-      "id": "attente-reponse@local.addon",
+      "id": "gcherot.attente-reponse@addons.thunderbird.net",
       "strict_min_version": "128.0"
     }
   },
@@ -14,6 +15,7 @@
     "messagesRead",
     "messagesUpdate",
     "messagesTags",
+    "messagesTagsList",
     "compose",
     "storage",
     "alarms",
@@ -21,7 +23,7 @@
     "menus"
   ],
   "background": {
-    "scripts": ["analyzer.js", "background.js"]
+    "scripts": ["common.js", "analyzer.js", "background.js"]
   },
   "action": {
     "default_title": "Attente de réponse",

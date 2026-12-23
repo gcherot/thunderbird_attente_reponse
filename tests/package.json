@@ -1,0 +1,11 @@
+{
+  "name": "attente-reponse-tests",
+  "private": true,
+  "description": "Tests de l'extension « Attente de réponse » (hors du .xpi)",
+  "scripts": {
+    "test": "node --test"
+  },
+  "devDependencies": {
+    "jsdom": "^26.1.0"
+  }
+}
