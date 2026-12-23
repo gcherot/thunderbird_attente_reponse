@@ -20,7 +20,7 @@ const AR_DEFAULTS = {
   snoozeDays: 3,                // report proposé dans le rappel
   checkIntervalMinutes: 30,     // fréquence des vérifications
   checkSubject: false,          // chercher aussi le « ? » dans l'objet
-  requireSentenceEnd: true,     // le « ? » doit terminer une phrase
+  requireSentenceEnd: true,     // ignorer un « ? » suivi d'une lettre ou d'un chiffre
   ignoreUrls: true,             // ignorer les « ? » des URL et adresses
   looseReplyMatch: true,        // repli : même objet + même correspondant
   confirmBeforeTracking: false, // demander confirmation après l'envoi
@@ -145,7 +145,7 @@ function arHasQuestion(text, settings) {
   }
 
   const re = settings.requireSentenceEnd
-    ? /\?(?=$|[\s"'»)\]}])/m
+    ? /\?(?![\p{L}\p{N}])/u
     : /\?/;
   return re.test(t);
 }
