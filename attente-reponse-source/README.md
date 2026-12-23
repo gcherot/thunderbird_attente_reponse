@@ -13,12 +13,21 @@ suivantes tant que les API utilisées ne changent pas.
 2. Menu ☰ → **Modules complémentaires et thèmes**.
 3. Cliquez sur la roue dentée en haut à droite → **Installer un module
    depuis un fichier…**
-4. Choisissez `attente-reponse-1.1.0.xpi`.
+4. Choisissez `attente-reponse-1.2.0.xpi`.
 5. Acceptez les autorisations demandées.
 
-Si une version précédente est déjà installée, installez la nouvelle
-par-dessus, **sans désinstaller l'ancienne** : vos suivis et vos réglages
-sont conservés. Désinstaller l'extension les effacerait.
+## Mettre à jour
+
+Installez la nouvelle version **par-dessus** l'ancienne, avec la même
+commande « Installer un module depuis un fichier… ». Thunderbird
+reconnaît l'extension à son identifiant et garde ses données : messages
+suivis, dates de rappel, reports en cours et réglages.
+
+**Ne désinstallez pas l'ancienne version avant** : la désinstallation
+efface ces données. Les étiquettes déjà posées resteraient sur les
+messages, mais l'extension ne saurait plus les retirer toute seule.
+
+## Essayer les sources
 
 Pour développer sans réinstaller à chaque fois : Modules complémentaires
 → roue dentée → **Déboguer des modules** → **Charger un module
@@ -43,17 +52,27 @@ d'un lien, ainsi que tout mot contenant « / » ou « @ », ou commençant par
 
 **Au bout du délai.** Par défaut sept jours. Une fenêtre liste les
 messages concernés, avec pour chacun : ouvrir, reporter, marquer comme
-répondu, ne plus suivre. Vous pouvez remplacer la fenêtre par une
+répondu, ne plus suivre. Si d'autres messages arrivent à échéance
+pendant qu'elle est ouverte, ils s'ajoutent à la même fenêtre, qui
+revient au premier plan. Vous pouvez remplacer la fenêtre par une
 notification système dans les réglages.
+
+**Reporter.** Le bouton « Reporter » décale le rappel de la durée choisie
+dans les réglages (trois jours par défaut). La petite flèche ▾ à côté
+permet de choisir une autre durée pour ce message : 1, 3, 7, 14 ou 30
+jours, ou un nombre de votre choix, de 1 à 365. Le report s'ajoute à la
+date de rappel prévue ; si elle est déjà passée, il compte à partir de
+maintenant.
 
 **À la réponse.** L'étiquette est retirée automatiquement. Deux
 méthodes : les en-têtes `In-Reply-To` et `References`, qui sont la
 preuve certaine ; et, en repli, « même objet et même correspondant »,
 pour les logiciels de messagerie qui n'envoient pas ces en-têtes.
 
-**Le bouton de barre d'outils** affiche le nombre de messages suivis et
-donne accès à la liste complète. Le clic droit sur un message permet
-aussi de suivre ou de ne plus suivre manuellement.
+**Le bouton de barre d'outils** affiche par exemple « 3 suivis, 1 échu »,
+ou seulement son icône quand aucun message n'est suivi. Il donne accès à
+la liste complète, qui se met à jour toute seule. Le clic droit sur un
+message permet aussi de le suivre ou de ne plus le suivre.
 
 ## Réglages
 
@@ -119,7 +138,8 @@ adaptant `gcherot` à votre pseudo sur addons.thunderbird.net. Une fois
 l'extension publiée, l'identifiant ne doit plus jamais changer.
 
 Avec ce nouvel identifiant, Thunderbird verra une autre extension : les
-suivis et les réglages de la version de test ne seront pas repris.
+suivis et les réglages de la version de test ne seront pas repris. Mieux
+vaut donc changer d'identifiant quand peu de messages sont en attente.
 Désinstallez alors la version de test, pour ne pas avoir les deux.
 
 Pour construire le `.xpi`, compressez le **contenu** du dossier (pas le
@@ -127,14 +147,25 @@ dossier lui-même), sans `README.md` ni fichiers cachés :
 
 ```
 cd attente-reponse-source
-rm -f ../attente-reponse-1.1.0.xpi
-zip -r -X ../attente-reponse-1.1.0.xpi . -x README.md '.*' '*/.*'
+rm -f ../attente-reponse-1.2.0.xpi
+zip -r -X ../attente-reponse-1.2.0.xpi . -x README.md '.*' '*/.*'
 ```
 
 Pour un dépôt public, le code est déjà lisible tel quel : pas de
 minification, pas d'étape de construction, pas de dépendance externe.
 C'est ce que demande la relecture d'addons.thunderbird.net si vous
 souhaitez l'y publier un jour.
+
+## Tests
+
+```
+cd tests && npm ci && npm test
+```
+
+Il faut Node 18 ou plus récent. Les tests exécutent les vrais fichiers de
+l'extension dans un faux Thunderbird : analyse des messages, suivi,
+réponses, rappels et pages. Le dossier `tests/` ne fait pas partie du
+`.xpi`.
 
 ## Crédits
 
@@ -150,12 +181,14 @@ projet, et ne l'a pas approuvé.
 | `manifest.json` | déclaration de l'extension et permissions |
 | `analyzer.js` | isolement du texte propre à l'utilisateur, détection de la question |
 | `background.js` | suivi, étiquetage, détection des réponses, rappels |
-| `common.js` | calcul des délais et clés de stockage, partagés entre les pages |
+| `common.js` | délais, reports, accords et clés de stockage, partagés entre les pages |
 | `popup.html` / `popup.js` | liste des messages suivis |
 | `reminder.html` / `reminder.js` | fenêtre de rappel |
 | `confirm.html` / `confirm.js` | confirmation après envoi |
 | `options.html` / `options.js` | réglages |
-| `ui.js` | affichage des listes, partagé par `popup` et `reminder` |
+| `ui.js` | liste des messages suivis et choix du report, partagés par `popup` et `reminder` |
 | `common.css` | style partagé |
 | `icons/` | icônes |
 | `LICENSE` | licence MIT |
+
+L'historique des versions est dans `CHANGELOG.md`, à la racine du dépôt.

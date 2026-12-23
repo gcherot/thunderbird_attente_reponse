@@ -1,19 +1,20 @@
 "use strict";
 
-const listEl = document.getElementById("list");
-const summaryEl = document.getElementById("summary");
-
-function refresh() {
-  return arRender(listEl, summaryEl, "popup", e => e.state === "waiting");
-}
+const list = arCreateList({
+  listEl: document.getElementById("list"),
+  summaryEl: document.getElementById("summary"),
+  variant: "popup",
+  filter: e => e.state === "waiting"
+});
 
 document.getElementById("sweep").addEventListener("click", async (ev) => {
-  ev.target.disabled = true;
-  ev.target.textContent = "Vérification…";
+  const button = ev.currentTarget;
+  button.disabled = true;
+  button.textContent = "Vérification…";
   await messenger.runtime.sendMessage({ cmd: "sweep" });
-  await refresh();
-  ev.target.disabled = false;
-  ev.target.textContent = "Vérifier maintenant";
+  await list.refresh();
+  button.disabled = false;
+  button.textContent = "Vérifier maintenant";
 });
 
 document.getElementById("options").addEventListener("click", () => {
@@ -21,4 +22,5 @@ document.getElementById("options").addEventListener("click", () => {
   window.close();
 });
 
-refresh();
+list.watch();
+list.refresh();

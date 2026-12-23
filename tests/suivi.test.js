@@ -301,12 +301,7 @@ test("rappel : deux vérifications simultanées n'ouvrent qu'une fenêtre", asyn
   await m.calme();
   assert.equal(m.fenetresCreees.length, 1);
 });
-// Bug connu, correction reportée à une version suivante : l'identifiant de la
-// fenêtre n'est gardé qu'en mémoire (arReminderWindowId) et se perd quand
-// Thunderbird décharge la page d'arrière-plan. Une seconde fenêtre s'ouvre.
-test("rappel : une fenêtre restée ouverte n'est pas doublée après un rechargement de la page", {
-  todo: "bug connu, reporté à une version suivante : identifiant de fenêtre perdu au déchargement de la page"
-}, async () => {
+test("rappel : une fenêtre restée ouverte n'est pas doublée après un rechargement de la page", async () => {
   const m = await monde();
   await m.envoyer();
   m.avancer(8 * JOUR);
