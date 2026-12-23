@@ -33,8 +33,8 @@ const AR_REMIND_COOLDOWN = 6 * 3600000; // ne pas re-rappeler avant 6 h
 const AR_RETAG_TIMEOUT = 2 * 3600000;   // renoncer à étiqueter après 2 h
 const AR_SCAN_COOLDOWN = 3600000;       // une recherche par message et par heure
 const AR_KEEP_DONE = 30 * AR_DAY;       // purge de l'historique
+const AR_KEEP_PENDING = AR_DAY;         // purge des données d'envoi inutilisées
 
-const arComposeCache = new Map();
 let arReminderWindowId = null;
 let arIdentityEmails = null;
 
@@ -333,6 +333,7 @@ async function arSweep(force = false) {
   const settings = await arGetSettings();
   await arCloseAnswered(settings, force);
   await arPurgeHistory();
+  await arPurgePending(AR_KEEP_PENDING);
   await arRemindOverdue(settings);
   await arRetagPending();
   await arUpdateBadge();
@@ -369,6 +370,17 @@ async function arPurgeHistory() {
       }
     }
   });
+}
+
+/* Effacer les données d'un envoi resté sans suite (envoi annulé ou
+   interrompu) depuis plus de `maxAge` millisecondes. */
+async function arPurgePending(maxAge) {
+  const limit = Date.now() - maxAge;
+  const stored = await messenger.storage.local.get(null);
+  const old = Object.keys(stored).filter(key =>
+    key.startsWith("compose:") && (stored[key].at || 0) <= limit
+  );
+  if (old.length) await messenger.storage.local.remove(old);
 }
 
 /* Rappeler les messages échus */
@@ -470,8 +482,13 @@ function arRecipientsFromCompose(details) {
   return out.filter(Boolean);
 }
 
+/* Entre les deux événements d'envoi, le résultat de l'analyse est gardé
+   sous la clé « compose:<onglet> » : Thunderbird peut décharger cette
+   page pendant l'envoi. */
 messenger.compose.onBeforeSend.addListener(async (tab, details) => {
+  const key = "compose:" + tab.id;
   try {
+    await messenger.storage.local.remove(key); // reste d'un envoi précédent
     const settings = await arGetSettings();
     let signature = "";
     try {
@@ -485,10 +502,10 @@ messenger.compose.onBeforeSend.addListener(async (tab, details) => {
     const info = {
       hasQuestion: result.hasQuestion,
       subject: details.subject || "",
-      recipients: arRecipientsFromCompose(details)
+      recipients: arRecipientsFromCompose(details),
+      at: Date.now()
     };
-    arComposeCache.set(tab.id, info);
-    await messenger.storage.local.set({ ["compose:" + tab.id]: info });
+    await messenger.storage.local.set({ [key]: info });
   } catch (e) {
     arWarn("analyse avant envoi échouée", e);
   }
@@ -497,15 +514,14 @@ messenger.compose.onBeforeSend.addListener(async (tab, details) => {
 
 messenger.compose.onAfterSend.addListener(async (tab, sendInfo) => {
   try {
+    // Effacer d'abord : ces données ne servent plus, même si l'envoi a échoué.
+    const key = "compose:" + tab.id;
+    const info = (await messenger.storage.local.get(key))[key];
+    await messenger.storage.local.remove(key);
+
     if (!sendInfo || sendInfo.error) return;
     const headerMessageId = sendInfo.headerMessageId;
     if (!headerMessageId) return; // « Envoyer plus tard » : pas d'identifiant, donc pas de suivi
-
-    const key = "compose:" + tab.id;
-    const stored = (await messenger.storage.local.get(key))[key];
-    await messenger.storage.local.remove(key);
-    const info = arComposeCache.get(tab.id) || stored;
-    arComposeCache.delete(tab.id);
     if (!info || !info.hasQuestion) return;
 
     // Compléter les destinataires depuis la copie enregistrée
@@ -677,9 +693,10 @@ messenger.runtime.onInstalled.addListener(async () => {
   await arCreateMenus();
 });
 
-/* Cet écouteur, même vide, fait charger cette page au démarrage de
-   Thunderbird, ce qui exécute arStart() ci-dessous. */
-messenger.runtime.onStartup.addListener(() => {});
+/* Démarrage de Thunderbird. Cet écouteur fait aussi charger cette page,
+   ce qui exécute arStart() ci-dessous. Les numéros d'onglet repartent de
+   zéro : les données d'envoi de la session précédente sont effacées. */
+messenger.runtime.onStartup.addListener(() => arPurgePending(0));
 
 /* Exécuté à chaque chargement de cette page. Thunderbird la décharge
    quand elle est inactive et la recharge à chaque événement : ne pas

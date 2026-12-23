@@ -67,6 +67,10 @@ vraiment une réponse.
   minute pendant deux heures.
 - Une réponse envoyée depuis une autre adresse que celle du
   destinataire, et avec un objet modifié, ne sera pas reconnue.
+- Un message envoyé avec « Envoyer plus tard » n'est pas suivi
+  automatiquement. Une fois qu'il est parti, vous pouvez le suivre à la
+  main : clic droit sur le message dans « Envoyés » → « Suivre la réponse
+  à ce message ».
 
 ## Publier cette extension
 
