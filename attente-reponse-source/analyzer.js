@@ -8,8 +8,8 @@
    Les citations sont retirées, où qu'elles soient, et le texte écrit
    au-dessus, entre et en dessous est gardé : la question posée par le
    correspondant, citée dans la réponse, ne doit pas être prise pour
-   celle de l'utilisateur. Tout ce qui suit un séparateur de signature ou
-   de transfert est écarté.
+   celle de l'utilisateur. Une signature est écartée jusqu'à la citation
+   suivante ; tout ce qui suit un message transféré est écarté.
 
    Pure text functions: no Thunderbird API, no storage, no network.
    DOMParser only reads the HTML body; the message is never modified.
@@ -82,20 +82,23 @@ function arOwnParts(lines, extraMarkers) {
 
   let part = [];
   const parts = [part];
+  let inSignature = false;
   for (const raw of lines) {
     const l = raw.trim();
     if (
-      /^--\s*$/.test(raw) ||                // séparateur de signature
       /^_{5,}$/.test(l) ||                  // séparateur Outlook
       forwardRe.test(l) ||
       extras.some(m => l.startsWith(m))
     ) break;
 
-    if (l.startsWith(">")) {                // ligne citée
-      arDropAttribution(part);
+    if (/^--\s*$/.test(raw)) {              // séparateur de signature
+      inSignature = true;
+    } else if (l.startsWith(">")) {         // ligne citée
+      if (!inSignature) arDropAttribution(part);
+      inSignature = false;
       part = [];
       parts.push(part);
-    } else {
+    } else if (!inSignature) {
       part.push(raw);
     }
   }
