@@ -1,0 +1,311 @@
+{
+  "version": "1.1.0",
+  "revision": "8b9168f",
+  "maintenant": 1773831600558,
+  "stockage": {
+    "settings": {
+      "delayDays": 5,
+      "snoozeDays": 4,
+      "checkIntervalMinutes": 45,
+      "checkSubject": true,
+      "requireSentenceEnd": false,
+      "ignoreUrls": false,
+      "looseReplyMatch": false,
+      "confirmBeforeTracking": true,
+      "reminderMode": "window",
+      "tagKey": "attente-reponse",
+      "tagName": "À relancer",
+      "tagColor": "#112233",
+      "extraCutMarkers": [
+        "=== Suite ==="
+      ]
+    },
+    "tracked": {
+      "retard@exemple.fr": {
+        "headerMessageId": "retard@exemple.fr",
+        "subject": "retard",
+        "recipients": [
+          "alice@client.fr"
+        ],
+        "sentAt": 1773306000142,
+        "dueAt": 1773738000142,
+        "state": "waiting",
+        "tagged": true,
+        "snoozedUntil": 0,
+        "lastRemindedAt": 1773828000414,
+        "lastScanAt": 1773828000394
+      },
+      "retard-reporte@exemple.fr": {
+        "headerMessageId": "retard-reporte@exemple.fr",
+        "subject": "retard-reporte",
+        "recipients": [
+          "alice@client.fr"
+        ],
+        "sentAt": 1773306000181,
+        "dueAt": 1773738000181,
+        "state": "waiting",
+        "tagged": true,
+        "snoozedUntil": 1773824400181,
+        "lastRemindedAt": 1773828000414,
+        "lastScanAt": 1773828000394
+      },
+      "clos@exemple.fr": {
+        "headerMessageId": "clos@exemple.fr",
+        "subject": "clos",
+        "recipients": [
+          "alice@client.fr"
+        ],
+        "sentAt": 1773306000218,
+        "dueAt": 1773738000218,
+        "state": "done",
+        "tagged": true,
+        "snoozedUntil": 0,
+        "lastRemindedAt": 0,
+        "lastScanAt": 0,
+        "doneAt": 1773306000338,
+        "doneReason": "manual"
+      },
+      "repondu@exemple.fr": {
+        "headerMessageId": "repondu@exemple.fr",
+        "subject": "repondu",
+        "recipients": [
+          "alice@client.fr"
+        ],
+        "sentAt": 1773306000252,
+        "dueAt": 1773738000252,
+        "state": "done",
+        "tagged": true,
+        "snoozedUntil": 0,
+        "lastRemindedAt": 0,
+        "lastScanAt": 0,
+        "doneAt": 1773306000362,
+        "doneReason": "reply"
+      },
+      "reporte@exemple.fr": {
+        "headerMessageId": "reporte@exemple.fr",
+        "subject": "reporte",
+        "recipients": [
+          "bob@client.fr",
+          "carl@client.fr"
+        ],
+        "sentAt": 1773306000288,
+        "dueAt": 1773738000288,
+        "state": "waiting",
+        "tagged": true,
+        "snoozedUntil": 1774692000382,
+        "lastRemindedAt": 1773828000382,
+        "lastScanAt": 1773828000394
+      },
+      "attente@exemple.fr": {
+        "headerMessageId": "attente@exemple.fr",
+        "subject": "attente",
+        "recipients": [
+          "alice@client.fr"
+        ],
+        "sentAt": 1773831600449,
+        "dueAt": 1774263600449,
+        "state": "waiting",
+        "tagged": true,
+        "snoozedUntil": 0,
+        "lastRemindedAt": 0,
+        "lastScanAt": 0
+      },
+      "sans-copie@exemple.fr": {
+        "headerMessageId": "sans-copie@exemple.fr",
+        "subject": "sans-copie",
+        "recipients": [
+          "alice@client.fr"
+        ],
+        "sentAt": 1773831600487,
+        "dueAt": 1774263600487,
+        "state": "waiting",
+        "tagged": false,
+        "snoozedUntil": 0,
+        "lastRemindedAt": 0,
+        "lastScanAt": 0
+      }
+    },
+    "pendingConfirms": {
+      "a-confirmer@exemple.fr": {
+        "headerMessageId": "a-confirmer@exemple.fr",
+        "info": {
+          "hasQuestion": true,
+          "subject": "a-confirmer",
+          "recipients": [
+            "alice@client.fr"
+          ]
+        },
+        "at": 1773831600535
+      }
+    },
+    "compose:9": {
+      "hasQuestion": true,
+      "subject": "echec",
+      "recipients": [
+        "alice@client.fr"
+      ]
+    }
+  },
+  "etiquettes": [
+    {
+      "key": "$label1",
+      "tag": "Important",
+      "color": "#FF0000",
+      "ordinal": ""
+    }
+  ],
+  "messages": [
+    {
+      "id": 1,
+      "headerMessageId": "retard@exemple.fr",
+      "author": "Moi <moi@exemple.fr>",
+      "recipients": [
+        "Alice <alice@client.fr>"
+      ],
+      "ccList": [],
+      "bccList": [],
+      "subject": "retard",
+      "date": 1773306000135,
+      "tags": [],
+      "dossier": [
+        "sent"
+      ],
+      "entetes": {},
+      "contentType": "text/plain"
+    },
+    {
+      "id": 2,
+      "headerMessageId": "retard-reporte@exemple.fr",
+      "author": "Moi <moi@exemple.fr>",
+      "recipients": [
+        "Alice <alice@client.fr>"
+      ],
+      "ccList": [],
+      "bccList": [],
+      "subject": "retard-reporte",
+      "date": 1773306000174,
+      "tags": [],
+      "dossier": [
+        "sent"
+      ],
+      "entetes": {},
+      "contentType": "text/plain"
+    },
+    {
+      "id": 3,
+      "headerMessageId": "clos@exemple.fr",
+      "author": "Moi <moi@exemple.fr>",
+      "recipients": [
+        "Alice <alice@client.fr>"
+      ],
+      "ccList": [],
+      "bccList": [],
+      "subject": "clos",
+      "date": 1773306000212,
+      "tags": [],
+      "dossier": [
+        "sent"
+      ],
+      "entetes": {},
+      "contentType": "text/plain"
+    },
+    {
+      "id": 4,
+      "headerMessageId": "repondu@exemple.fr",
+      "author": "Moi <moi@exemple.fr>",
+      "recipients": [
+        "Alice <alice@client.fr>"
+      ],
+      "ccList": [],
+      "bccList": [],
+      "subject": "repondu",
+      "date": 1773306000246,
+      "tags": [],
+      "dossier": [
+        "sent"
+      ],
+      "entetes": {},
+      "contentType": "text/plain"
+    },
+    {
+      "id": 5,
+      "headerMessageId": "reporte@exemple.fr",
+      "author": "Moi <moi@exemple.fr>",
+      "recipients": [
+        "Bob <Bob@client.fr>"
+      ],
+      "ccList": [
+        "carl@client.fr"
+      ],
+      "bccList": [],
+      "subject": "reporte",
+      "date": 1773306000283,
+      "tags": [],
+      "dossier": [
+        "sent"
+      ],
+      "entetes": {},
+      "contentType": "text/plain"
+    },
+    {
+      "id": 6,
+      "headerMessageId": "auto-7@exemple.fr",
+      "author": "Alice <alice@client.fr>",
+      "recipients": [
+        "moi@exemple.fr"
+      ],
+      "ccList": [],
+      "bccList": [],
+      "subject": "Re: repondu",
+      "date": 1773306000346,
+      "tags": [],
+      "dossier": [
+        "inbox"
+      ],
+      "entetes": {
+        "in-reply-to": [
+          "<repondu@exemple.fr>"
+        ]
+      },
+      "contentType": "text/plain"
+    },
+    {
+      "id": 8,
+      "headerMessageId": "attente@exemple.fr",
+      "author": "Moi <moi@exemple.fr>",
+      "recipients": [
+        "Alice <alice@client.fr>"
+      ],
+      "ccList": [],
+      "bccList": [],
+      "subject": "attente",
+      "date": 1773831600443,
+      "tags": [],
+      "dossier": [
+        "sent"
+      ],
+      "entetes": {},
+      "contentType": "text/plain"
+    },
+    {
+      "id": 9,
+      "headerMessageId": "a-confirmer@exemple.fr",
+      "author": "Moi <moi@exemple.fr>",
+      "recipients": [
+        "Alice <alice@client.fr>"
+      ],
+      "ccList": [],
+      "bccList": [],
+      "subject": "a-confirmer",
+      "date": 1773831600530,
+      "tags": [],
+      "dossier": [
+        "sent"
+      ],
+      "entetes": {},
+      "contentType": "text/plain"
+    }
+  ],
+  "suivant": 11,
+  "rappels": 1
+}

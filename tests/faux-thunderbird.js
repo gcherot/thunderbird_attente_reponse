@@ -2,7 +2,14 @@
 
 /* Faux Thunderbird : juste assez de l'API `messenger` pour exécuter les vrais
    fichiers de l'extension. Il survit aux « rechargements » de la page
-   d'arrière-plan (stockage, alarmes, fenêtres et messages sont conservés). */
+   d'arrière-plan (stockage, storage.session, alarmes, fenêtres et messages sont
+   conservés). redemarrer() imite un redémarrage de Thunderbird : storage.session,
+   alarmes et fenêtres sont alors perdus.
+
+   Comportements repris du code de Thunderbird esr128 (mail/components/extensions) :
+   - messages.tags.list n'existe qu'avec la permission messagesTagsList ;
+   - messages.update ignore sans erreur une étiquette qui n'a pas été créée ;
+   - action.setLabel accepte une chaîne vide, qui n'affiche que l'icône. */
 
 const fs = require("node:fs");
 const path = require("node:path");
@@ -31,10 +38,14 @@ const memeAdresse = (cherche, liste) => liste.some(a =>
 class Monde {
   constructor(options = {}) {
     this.stockage = cloner(options.stockage || {});
+    this.session = {};
+    this.pages = [];             // pages ouvertes : { w, ecouteurs }
+    this.code = options.code || { lire, manifeste }; // version de l'extension
     this.alarmes = new Map();
     this.alarmesCreees = [];
     this.fenetres = new Map();
     this.fenetresCreees = [];
+    this.fenetresModifiees = [];
     this.notifications = [];
     this.messages = [];
     this.etiquettes = [{ key: "$label1", tag: "Important", color: "#FF0000", ordinal: "" }];
@@ -43,6 +54,9 @@ class Monde {
     this.requetes = [];
     this.menus = [];
     this.badge = "";
+    this.couleurBadge = "";
+    this.libelle = manifeste.action.default_label;
+    this.infobulle = manifeste.action.default_title;
     this.console = [];
     this.reseau = [];
     this.erreurs = [];
@@ -144,6 +158,54 @@ class Monde {
     }
   }
 
+  /* storage.onChanged : prévient la page d'arrière-plan et les pages ouvertes. */
+  prevenir(changements, zone) {
+    const pages = this.pages.filter(p => !p.w.fermee).map(p => p.ecouteurs);
+    for (const e of [this.ecouteurs, ...pages]) {
+      for (const fn of e["storage.onChanged"] || []) fn(cloner(changements), zone);
+    }
+  }
+
+  /* storage.local ou storage.session. `lireDonnees` donne l'objet qui contient
+     les données ; `prefixe` sert à nommer l'API (délais et pannes). */
+  zoneStockage(prefixe, zone, lireDonnees) {
+    const a = (nom, fn) => this.api(prefixe + "." + nom, fn);
+    return {
+      get: a("get", cles => {
+        const donnees = lireDonnees();
+        if (cles === null || cles === undefined) return cloner(donnees);
+        const defauts = typeof cles === "object" && !Array.isArray(cles) ? cles : {};
+        const noms = typeof cles === "string" ? [cles] : Array.isArray(cles) ? cles : Object.keys(cles);
+        const out = {};
+        for (const n of noms) {
+          if (n in donnees) out[n] = cloner(donnees[n]);
+          else if (n in defauts) out[n] = cloner(defauts[n]);
+        }
+        return out;
+      }),
+      set: valeurs => {
+        const copie = cloner(valeurs);
+        return a("set", () => {
+          const donnees = lireDonnees(), changements = {};
+          for (const [k, v] of Object.entries(copie)) {
+            changements[k] = { oldValue: donnees[k], newValue: v };
+            donnees[k] = v;
+          }
+          this.prevenir(changements, zone);
+        })();
+      },
+      remove: a("remove", cles => {
+        const donnees = lireDonnees(), changements = {};
+        for (const k of [].concat(cles)) {
+          if (!(k in donnees)) continue;
+          changements[k] = { oldValue: donnees[k] };
+          delete donnees[k];
+        }
+        if (Object.keys(changements).length) this.prevenir(changements, zone);
+      })
+    };
+  }
+
   creerMessenger(ecouteurs) {
     const m = this;
     const evenement = nom => ({
@@ -158,22 +220,11 @@ class Monde {
       return msg;
     };
     return {
-      storage: { local: {
-        get: a("storage.get", cles => {
-          if (cles === null || cles === undefined) return cloner(m.stockage);
-          const defauts = typeof cles === "object" && !Array.isArray(cles) ? cles : {};
-          const noms = typeof cles === "string" ? [cles] : Array.isArray(cles) ? cles : Object.keys(cles);
-          const out = {};
-          for (const n of noms) {
-            if (n in m.stockage) out[n] = cloner(m.stockage[n]);
-            else if (n in defauts) out[n] = cloner(defauts[n]);
-          }
-          return out;
-        }),
-        set: (valeurs => { const copie = cloner(valeurs); return a("storage.set", () => { Object.assign(m.stockage, copie); })(); }),
-        remove: a("storage.remove", cles => { for (const k of [].concat(cles)) delete m.stockage[k]; }),
-        clear: a("storage.clear", () => { m.stockage = {}; })
-      }, onChanged: evenement("storage.onChanged") },
+      storage: {
+        local: m.zoneStockage("storage", "local", () => m.stockage),
+        session: m.zoneStockage("session", "session", () => m.session),
+        onChanged: evenement("storage.onChanged")
+      },
       alarms: {
         create: a("alarms.create", (nom, info) => {
           m.alarmesCreees.push(nom);
@@ -209,10 +260,16 @@ class Monde {
         update: a("messages.update", (id, props) => {
           const msg = trouver(id);
           m.misesAJour.push({ id, ...cloner(props) });
-          if (props.tags) msg.tags = [...props.tags];
+          if (!props.tags) return;
+          const connues = m.etiquettes.map(t => t.key);
+          msg.tags = [
+            ...msg.tags.filter(k => !connues.includes(k)),
+            ...props.tags.filter(k => connues.includes(k))
+          ];
         }),
         tags: {
-          list: a("tags.list", () => cloner(m.etiquettes)),
+          ...(m.code.manifeste.permissions.includes("messagesTagsList")
+            && { list: a("tags.list", () => cloner(m.etiquettes)) }),
           create: a("tags.create", (key, tag, color) => {
             if (m.etiquettes.some(t => t.key === key)) throw new Error("Specified key already exists: " + key);
             if (m.etiquettes.some(t => t.tag === tag)) throw new Error("Specified tag already exists: " + tag);
@@ -235,12 +292,19 @@ class Monde {
       },
       windows: {
         create: a("windows.create", o => {
-          const f = { id: 1000 + m.suivant++, type: o.type, url: o.url };
+          const f = { id: 1000 + m.suivant++, type: o.type, url: o.url, state: "normal", focused: true };
+          m.donnerFocus(f);
           m.fenetres.set(f.id, f); m.fenetresCreees.push(f);
           return cloner(f);
         }),
-        get: a("windows.get", id => { if (!m.fenetres.has(id)) throw new Error("Invalid window ID: " + id); return cloner(m.fenetres.get(id)); }),
-        update: a("windows.update", id => { if (!m.fenetres.has(id)) throw new Error("Invalid window ID: " + id); return cloner(m.fenetres.get(id)); }),
+        get: a("windows.get", id => cloner(m.fenetre(id))),
+        update: a("windows.update", (id, props) => {
+          const f = m.fenetre(id);
+          m.fenetresModifiees.push({ id, ...cloner(props) });
+          if (props.state) f.state = props.state;
+          if (props.focused) m.donnerFocus(f);
+          return cloner(f);
+        }),
         onRemoved: evenement("fenetreFermee")
       },
       menus: {
@@ -250,13 +314,14 @@ class Monde {
       },
       action: {
         setBadgeText: a("setBadgeText", o => { m.badge = o.text; }),
-        setBadgeBackgroundColor: a("setBadgeBackgroundColor", () => {}),
-        setTitle: a("setTitle", () => {})
+        setBadgeBackgroundColor: a("setBadgeBackgroundColor", o => { m.couleurBadge = o.color; }),
+        setTitle: a("setTitle", o => { m.infobulle = o.title; }),
+        setLabel: a("setLabel", o => { m.libelle = o.label; })
       },
       runtime: {
-        id: manifeste.browser_specific_settings.gecko.id, lastError: null,
+        id: m.code.manifeste.browser_specific_settings.gecko.id, lastError: null,
         getURL: p => "moz-extension://abc/" + p.replace(/^\//, ""),
-        getManifest: () => cloner(manifeste),
+        getManifest: () => cloner(m.code.manifeste),
         openOptionsPage: async () => { m.optionsOuvertes++; },
         sendMessage: a("sendMessage", async msg => {
           return m.repondre(cloner(msg));
@@ -291,7 +356,7 @@ class Monde {
   }
 
   /* (Re)charge la page d'arrière-plan : nouvelle mémoire, mêmes données. */
-  async charger({ evenement = null } = {}) {
+  async charger({ evenement = null, details = { reason: "install" } } = {}) {
     this.ecouteurs = {};
     const dom = new JSDOM("");
     const messenger = this.creerMessenger(this.ecouteurs);
@@ -302,13 +367,46 @@ class Monde {
       Date: this.creerDate(), ...this.pieges()
     });
     contexte.globalThis = contexte; contexte.self = contexte; contexte.window = contexte;
-    for (const f of manifeste.background.scripts) {
-      vm.runInContext(lire(f), contexte, { filename: path.join(DOSSIER, f) });
+    for (const f of this.code.manifeste.background.scripts) {
+      vm.runInContext(this.code.lire(f), contexte, { filename: path.join(DOSSIER, f) });
     }
     this.contexte = contexte;
-    if (evenement) this.emettre(evenement, evenement === "installation" ? { reason: "install" } : undefined);
+    if (evenement) this.emettre(evenement, evenement === "installation" ? details : undefined);
     await this.calme();
     return contexte;
+  }
+
+  /* Redémarrage de Thunderbird : storage.local, menus et messages restent,
+     storage.session, alarmes et fenêtres disparaissent. */
+  async redemarrer() {
+    this.oublierSession();
+    return this.charger({ evenement: "demarrage" });
+  }
+
+  /* Mise à jour par-dessus une version précédente. */
+  async mettreAJour(previousVersion, code = { lire, manifeste }) {
+    this.oublierSession(); // l'ancienne version est arrêtée, ses pages sont fermées
+    this.code = code;
+    return this.charger({ evenement: "installation", details: { reason: "update", previousVersion } });
+  }
+
+  oublierSession() {
+    this.session = {};
+    this.alarmes.clear();
+    this.fenetres.clear();
+    for (const p of this.pages) p.w.fermee = true;
+    this.pages = [];
+  }
+
+  fenetre(id) {
+    const f = this.fenetres.get(id);
+    if (!f) throw new Error("Invalid window ID: " + id);
+    return f;
+  }
+
+  donnerFocus(fenetre) {
+    for (const f of this.fenetres.values()) f.focused = false;
+    fenetre.focused = true;
   }
 
   /* Déclenche un événement de Thunderbird, sans attendre la fin. */
@@ -387,20 +485,23 @@ class Monde {
     const nom = new URL(url, "moz-extension://abc/").pathname.replace(/^\//, "");
     const vc = new VirtualConsole();
     vc.on("jsdomError", e => this.erreurs.push(e));
-    const dom = new JSDOM(lire(nom).replace(/<script src="[^"]+"><\/script>/g, ""), {
+    const dom = new JSDOM(this.code.lire(nom).replace(/<script src="[^"]+"><\/script>/g, ""), {
       url: url.includes("://") ? url.replace("moz-extension://abc/", "http://extension.test/") : "http://extension.test/" + url,
       runScripts: "outside-only", virtualConsole: vc
     });
     const w = dom.window;
-    w.messenger = this.creerMessenger({});
+    const ecouteurs = {};
+    this.pages.push({ w, ecouteurs });
+    w.messenger = this.creerMessenger(ecouteurs);
+    w.HTMLElement.prototype.scrollIntoView = () => {}; // absent de jsdom
     w.console = this.creerConsole();
     w.Date = this.creerDate();
     Object.assign(w, this.pieges());
     w.fermee = false;
     w.close = () => { w.fermee = true; };
-    const scripts = [...lire(nom).matchAll(/<script src="([^"]+)"/g)].map(x => x[1]);
+    const scripts = [...this.code.lire(nom).matchAll(/<script src="([^"]+)"/g)].map(x => x[1]);
     // Un seul bloc : const et let restent partagés entre fichiers, comme dans une vraie page.
-    w.eval(scripts.map(lire).map((s, i) => i ? s.replace('"use strict";', "") : s).join("\n;\n"));
+    w.eval(scripts.map(this.code.lire).map((s, i) => i ? s.replace('"use strict";', "") : s).join("\n;\n"));
     await this.calme();
     const page = {
       w, document: w.document,
@@ -409,9 +510,27 @@ class Monde {
         const el = typeof sel === "string" ? w.document.querySelector(sel) : sel;
         el.click(); await this.calme();
       },
+      touche: async (el, key) => {
+        const ev = new w.KeyboardEvent("keydown", { key, bubbles: true, cancelable: true });
+        el.dispatchEvent(ev);
+        await this.calme();
+        return ev;
+      },
+      saisir: (el, valeur) => {
+        el.value = valeur;
+        el.dispatchEvent(new w.Event("input", { bubbles: true }));
+      },
+      ligne: objet => [...w.document.querySelectorAll("li.item")]
+        .find(li => li.querySelector(".subject").textContent === objet),
       bouton: (libelle, n = 0) => [...w.document.querySelectorAll("button")].filter(b => b.textContent === libelle)[n]
     };
     return page;
+  }
+
+  /* Laisse passer le délai (150 ms) des mises à jour automatiques des pages. */
+  async majAutomatique() {
+    await attendre(200);
+    await this.calme();
   }
 
   /* Fermeture d'une fenêtre par l'utilisateur. */
