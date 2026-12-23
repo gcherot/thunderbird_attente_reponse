@@ -15,8 +15,9 @@ garde plus de données inutiles après un envoi.
   lettre ou d'un chiffre ne compte pas, sauf si vous changez le réglage.
 - Les liens sont ignorés par une règle simple : le texte d'un lien, et tout
   mot contenant « / » ou « @ », ou commençant par « www. », ne comptent pas.
-- Votre signature est écartée même sans « -- » et même plus longue que le
-  message. Le texte écrit sous la citation qui la suit reste analysé.
+- La signature de votre compte est écartée même sans « -- », si vous ne
+  l'avez pas modifiée dans le message. Ce que vous écrivez dessous reste
+  alors analysé.
 
 **Repérer les réponses**
 

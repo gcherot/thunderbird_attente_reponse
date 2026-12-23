@@ -25,7 +25,8 @@
    - notifications:     optional form of the reminder
    - menus:             "track / stop tracking" in the message list
 
-   No network request is made. No data leaves Thunderbird.
+   No network request is made: the extension sends no data anywhere.
+   Thunderbird itself may sync the tag with the mail server.
    ------------------------------------------------------------------ */
 
 const AR_ALARM_SWEEP = "ar-sweep";

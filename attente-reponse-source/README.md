@@ -25,13 +25,17 @@ temporaire** → sélectionnez `manifest.json` dans le dossier source.
 **À l'envoi.** Le corps du message est analysé. Seul le texte que vous
 avez écrit compte, qu'il soit placé au-dessus, entre ou en dessous des
 citations. Les citations et leur ligne d'attribution (« Le 12/03/2026,
-X a écrit : ») sont ignorées. Une signature précédée de `--` est écartée
+X a écrit : ») sont ignorées. La signature de votre compte est écartée,
+même sans `--`, si vous ne l'avez pas modifiée dans le message ; ce que
+vous écrivez dessous reste analysé. Après une ligne `--`, tout est écarté
 jusqu'à la citation suivante. Tout ce qui suit un message transféré ou un
-séparateur Outlook ou Gmail est écarté. Si votre texte contient un point d'interrogation, le message
-reçoit l'étiquette **En attente de réponse** dans « Envoyés ». Les
-points d'interrogation des liens ne comptent pas : l'extension ignore le
-texte d'un lien, ainsi que tout mot contenant « / » ou « @ », ou
-commençant par « www. ».
+séparateur Outlook ou Gmail est écarté.
+
+Si votre texte contient un point d'interrogation, le message reçoit
+l'étiquette **En attente de réponse** dans « Envoyés ». Les points
+d'interrogation des liens ne comptent pas : l'extension ignore le texte
+d'un lien, ainsi que tout mot contenant « / » ou « @ », ou commençant par
+« www. ».
 
 **Au bout du délai.** Par défaut sept jours. Une fenêtre liste les
 messages concernés, avec pour chacun : ouvrir, reporter, marquer comme
@@ -70,8 +74,9 @@ vraiment une réponse.
 | `notifications` | rappel sous forme de notification |
 | `menus` | clic droit « Suivre » / « Ne plus suivre » |
 
-L'extension ne fait aucune requête réseau : aucune donnée ne quitte
-Thunderbird.
+L'extension ne fait aucune requête réseau et ne transmet aucune donnée.
+Seule l'étiquette posée sur vos messages envoyés peut être synchronisée
+par Thunderbird avec votre serveur de messagerie.
 
 ## Limites connues
 
@@ -89,6 +94,8 @@ Thunderbird.
   à ce message ».
 - Ce que vous écrivez sous un séparateur de signature `--` n'est pas
   analysé, jusqu'à la citation suivante.
+- Une signature modifiée à la main dans le message, sans `--`, n'est pas
+  reconnue : une question qu'elle contient est prise pour la vôtre.
 - Une question collée à un mot avec barre (« Lundi/mardi? ») ou écrite dans
   le texte d'un lien n'est pas repérée.
 - Une réponse d'absence qui ne se signale pas comme automatique est prise
