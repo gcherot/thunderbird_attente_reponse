@@ -13,6 +13,10 @@ garde plus de données inutiles après un envoi.
   repérée. Celles de votre correspondant restent ignorées.
 - « ?! » et « ?… » comptent comme des questions. Un « ? » suivi d'une
   lettre ou d'un chiffre ne compte pas, sauf si vous changez le réglage.
+- Les liens sont ignorés par une règle simple : le texte d'un lien, et tout
+  mot contenant « / » ou « @ », ou commençant par « www. », ne comptent pas.
+- Votre signature est écartée même sans « -- » et même plus longue que le
+  message. Le texte écrit sous la citation qui la suit reste analysé.
 
 **Repérer les réponses**
 
@@ -27,6 +31,8 @@ garde plus de données inutiles après un envoi.
 
 - Deux messages envoyés coup sur coup ont chacun leur propre demande de
   confirmation.
+- Si vous confirmez le suivi tardivement, une réponse déjà arrivée est
+  retrouvée.
 - L'étiquette et le bouton « Ouvrir » visent le message du dossier
   « Envoyés », même s'il en existe une autre copie.
 - Si un envoi échoue ou est remis à plus tard, l'extension efface ce

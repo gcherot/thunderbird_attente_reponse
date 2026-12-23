@@ -13,7 +13,8 @@
    4. The same alarm shows a reminder for messages without a reply.
 
    Permissions:
-   - accountsRead:      user's own addresses, to ignore their own messages
+   - accountsRead:      user's own addresses, to ignore their own messages;
+                        recognise the Sent folder; read the signature, to skip it
    - messagesRead:      find sent messages, read headers of replies
    - messagesUpdate:    set or remove the tag on a sent message
    - messagesTags:      create the tag

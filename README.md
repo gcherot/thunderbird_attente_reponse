@@ -3,7 +3,7 @@
 Marque les messages envoyés qui posent une question, rappelle ceux restés
 sans réponse, et retire la marque dès que votre correspondant répond.
 
-Testée pour Thunderbird 140 ESR. Écrite en Manifest V3, sans version
+Prévue pour Thunderbird 128 et suivants. Écrite en Manifest V3, sans version
 maximale déclarée : elle continuera de fonctionner sur les versions
 suivantes tant que les API utilisées ne changent pas.
 
@@ -16,11 +16,6 @@ suivantes tant que les API utilisées ne changent pas.
 4. Choisissez `attente-reponse-1.0.0.xpi`.
 5. Acceptez les autorisations demandées.
 
-Si Thunderbird refuse le fichier en le disant « corrompu », c'est le
-contrôle de signature. Menu ☰ → Paramètres → Général → tout en bas,
-**Éditeur de configuration** → cherchez `xpinstall.signatures.required`
-et passez-le à `false`, puis recommencez.
-
 Pour développer sans réinstaller à chaque fois : Modules complémentaires
 → roue dentée → **Déboguer des modules** → **Charger un module
 temporaire** → sélectionnez `manifest.json` dans le dossier source.
@@ -30,11 +25,13 @@ temporaire** → sélectionnez `manifest.json` dans le dossier source.
 **À l'envoi.** Le corps du message est analysé. Seul le texte que vous
 avez écrit compte, qu'il soit placé au-dessus, entre ou en dessous des
 citations. Les citations et leur ligne d'attribution (« Le 12/03/2026,
-X a écrit : ») sont ignorées. Tout ce qui suit un séparateur de
-signature `--`, un message transféré ou un séparateur Outlook ou Gmail
-est écarté. Si votre texte contient un point d'interrogation, le message
+X a écrit : ») sont ignorées. Une signature précédée de `--` est écartée
+jusqu'à la citation suivante. Tout ce qui suit un message transféré ou un
+séparateur Outlook ou Gmail est écarté. Si votre texte contient un point d'interrogation, le message
 reçoit l'étiquette **En attente de réponse** dans « Envoyés ». Les
-points d'interrogation des liens ne comptent pas.
+points d'interrogation des liens ne comptent pas : l'extension ignore le
+texte d'un lien, ainsi que tout mot contenant « / » ou « @ », ou
+commençant par « www. ».
 
 **Au bout du délai.** Par défaut sept jours. Une fenêtre liste les
 messages concernés, avec pour chacun : ouvrir, reporter, marquer comme
@@ -63,7 +60,7 @@ vraiment une réponse.
 
 | Permission | Utilité |
 |---|---|
-| `accountsRead` | connaître vos propres adresses, pour ignorer vos messages |
+| `accountsRead` | connaître vos propres adresses, pour ignorer vos messages ; reconnaître le dossier « Envoyés » ; lire votre signature, pour l'écarter |
 | `messagesRead` | retrouver les messages envoyés, lire les en-têtes des réponses |
 | `messagesUpdate` | poser ou retirer l'étiquette |
 | `messagesTags`, `messagesTagsList` | créer l'étiquette, vérifier si elle existe |
@@ -91,7 +88,11 @@ Thunderbird.
   main : clic droit sur le message dans « Envoyés » → « Suivre la réponse
   à ce message ».
 - Ce que vous écrivez sous un séparateur de signature `--` n'est pas
-  analysé.
+  analysé, jusqu'à la citation suivante.
+- Une question collée à un mot avec barre (« Lundi/mardi? ») ou écrite dans
+  le texte d'un lien n'est pas repérée.
+- Une réponse d'absence qui ne se signale pas comme automatique est prise
+  pour une vraie réponse.
 - Une confirmation laissée sans réponse est oubliée au bout d'un jour, ou
   au prochain démarrage de Thunderbird. Le message n'est alors pas suivi.
 
@@ -103,11 +104,12 @@ L'identifiant, l'auteur (dans `manifest.json`) et la licence MIT (dans
 changer une fois l'extension publiée.
 
 Pour construire le `.xpi`, compressez le **contenu** du dossier (pas le
-dossier lui-même) et renommez l'archive en `.xpi` :
+dossier lui-même), sans `README.md` ni fichiers cachés :
 
 ```
 cd attente-reponse-source
-zip -r -X ../attente-reponse-1.0.0.xpi . -x '.*'
+rm -f ../attente-reponse-1.0.0.xpi
+zip -r -X ../attente-reponse-1.0.0.xpi . -x README.md '.*' '*/.*'
 ```
 
 Pour un dépôt public, le code est déjà lisible tel quel : pas de
