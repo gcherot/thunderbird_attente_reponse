@@ -115,31 +115,22 @@ function arDropAttribution(lines) {
 }
 
 /* --- Retirer la signature configurée dans le compte --------------- */
-function arStripSignatureText(text, signatureText, afterQuote) {
+function arStripSignatureText(text, signatureText) {
   if (!signatureText) return text;
 
-  // On repère la première ligne significative de la signature et on
-  // coupe à cet endroit. Appelée pour chaque partie séparément : une
-  // signature placée au-dessus d'une citation n'efface pas la suite.
+  // On coupe à la ligne identique à la première ligne significative de la
+  // signature. Appelée pour chaque partie séparément : une signature placée
+  // au-dessus d'une citation n'efface pas la suite.
+  const clean = line => line.replace(/\s+/g, " ").trim();
   const sigLine = arHtmlToOwnText(signatureText)
     .split(/\r?\n/)
-    .map(l => l.trim())
+    .map(clean)
     .find(l => l.length >= 4);
   if (!sigLine) return text;
 
-  // Sous une citation, la signature peut être seule : on cherche une
-  // ligne identique, où qu'elle soit.
-  if (afterQuote) {
-    const lines = text.split("\n");
-    const at = lines.findIndex(l => l.trim() === sigLine);
-    return at < 0 ? text : lines.slice(0, at).join("\n");
-  }
-
-  // Au début du message, ne rien couper dans les premiers 40 % (une
-  // signature ne se trouve jamais au début).
-  const idx = text.indexOf(sigLine);
-  if (idx > 0 && idx >= text.length * 0.4) return text.slice(0, idx);
-  return text;
+  const lines = text.split("\n");
+  const at = lines.findIndex(l => clean(l) === sigLine);
+  return at < 0 ? text : lines.slice(0, at).join("\n");
 }
 
 /* --- Détection de la question ------------------------------------- */
@@ -167,7 +158,7 @@ function arAnalyzeBody(body, plainTextBody, isPlainText, settings, signatureText
     : arHtmlToOwnText(body, settings.ignoreUrls);
 
   return arOwnParts(text.split(/\r?\n/), settings.extraCutMarkers)
-    .map((part, i) => arStripSignatureText(part, signatureText, i > 0))
+    .map(part => arStripSignatureText(part, signatureText))
     .join("\n");
 }
 
