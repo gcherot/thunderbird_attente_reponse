@@ -28,11 +28,13 @@ temporaire** → sélectionnez `manifest.json` dans le dossier source.
 ## Fonctionnement
 
 **À l'envoi.** Le corps du message est analysé. Seul le texte que vous
-avez écrit compte : tout ce qui suit une citation, une ligne
-d'attribution (« Le 12/03/2026, X a écrit : »), un séparateur de
+avez écrit compte, qu'il soit placé au-dessus, entre ou en dessous des
+citations. Les citations et leur ligne d'attribution (« Le 12/03/2026,
+X a écrit : ») sont ignorées. Tout ce qui suit un séparateur de
 signature `--`, un message transféré ou un séparateur Outlook ou Gmail
-est écarté. Si ce texte contient un point d'interrogation, le message
-reçoit l'étiquette **En attente de réponse** dans « Envoyés ».
+est écarté. Si votre texte contient un point d'interrogation, le message
+reçoit l'étiquette **En attente de réponse** dans « Envoyés ». Les
+points d'interrogation des liens ne comptent pas.
 
 **Au bout du délai.** Par défaut sept jours. Une fenêtre liste les
 messages concernés, avec pour chacun : ouvrir, reporter, marquer comme
@@ -57,6 +59,23 @@ Le plus utile si vous constatez de fausses détections : cochez
 alors, uniquement quand une question a été repérée, si le message attend
 vraiment une réponse.
 
+## Permissions
+
+| Permission | Utilité |
+|---|---|
+| `accountsRead` | connaître vos propres adresses, pour ignorer vos messages |
+| `messagesRead` | retrouver les messages envoyés, lire les en-têtes des réponses |
+| `messagesUpdate` | poser ou retirer l'étiquette |
+| `messagesTags`, `messagesTagsList` | créer l'étiquette, vérifier si elle existe |
+| `compose` | lire le message au moment de l'envoi, sans le modifier |
+| `storage` | garder les réglages et la liste des suivis, sur votre ordinateur |
+| `alarms` | vérifier régulièrement |
+| `notifications` | rappel sous forme de notification |
+| `menus` | clic droit « Suivre » / « Ne plus suivre » |
+
+L'extension ne fait aucune requête réseau : aucune donnée ne quitte
+Thunderbird.
+
 ## Limites connues
 
 - Les rappels n'apparaissent que si Thunderbird est ouvert. Si le délai
@@ -71,21 +90,17 @@ vraiment une réponse.
   automatiquement. Une fois qu'il est parti, vous pouvez le suivre à la
   main : clic droit sur le message dans « Envoyés » → « Suivre la réponse
   à ce message ».
+- Ce que vous écrivez sous un séparateur de signature `--` n'est pas
+  analysé.
+- Une confirmation laissée sans réponse est oubliée au bout d'un jour, ou
+  au prochain démarrage de Thunderbird. Le message n'est alors pas suivi.
 
 ## Publier cette extension
 
-Trois choses à changer avant de publier, toutes dans `manifest.json` :
-
-1. **L'identifiant.** `browser_specific_settings.gecko.id` vaut
-   `attente-reponse@local.addon`. Remplacez-le par un identifiant que
-   vous contrôlez, par exemple `attente-reponse@votredomaine.fr`. Il
-   doit être unique et ne plus jamais changer ensuite.
-2. **L'auteur.** Ajoutez une clé `"author": "Votre nom"`.
-3. **La licence.** Le fichier `LICENSE` fourni est la licence MIT et
-   contient un `[VOTRE NOM]` à compléter, ainsi que l'année. Beaucoup
-   d'extensions Thunderbird utilisent plutôt la MPL 2.0 : si vous la
-   préférez, remplacez le fichier par le texte officiel disponible sur
-   `mozilla.org/MPL/2.0/`.
+L'identifiant, l'auteur (dans `manifest.json`) et la licence MIT (dans
+`LICENSE`) sont remplis. L'identifiant,
+`gcherot.attente-reponse@addons.thunderbird.net`, ne doit plus jamais
+changer une fois l'extension publiée.
 
 Pour construire le `.xpi`, compressez le **contenu** du dossier (pas le
 dossier lui-même) et renommez l'archive en `.xpi` :
@@ -114,9 +129,12 @@ projet, et ne l'a pas approuvé.
 | `manifest.json` | déclaration de l'extension et permissions |
 | `analyzer.js` | isolement du texte propre à l'utilisateur, détection de la question |
 | `background.js` | suivi, étiquetage, détection des réponses, rappels |
+| `common.js` | calcul des délais et clés de stockage, partagés entre les pages |
 | `popup.html` / `popup.js` | liste des messages suivis |
 | `reminder.html` / `reminder.js` | fenêtre de rappel |
 | `confirm.html` / `confirm.js` | confirmation après envoi |
 | `options.html` / `options.js` | réglages |
-| `ui.js` / `common.css` | affichage partagé |
-| `LICENSE` | licence MIT, à compléter avant publication |
+| `ui.js` | affichage des listes, partagé par `popup` et `reminder` |
+| `common.css` | style partagé |
+| `icons/` | icônes |
+| `LICENSE` | licence MIT |
