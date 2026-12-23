@@ -21,8 +21,9 @@ function fill(settings) {
 function collect(base) {
   const out = Object.assign({}, base);
   for (const key of AR_NUMBERS) {
-    const n = parseInt(document.getElementById(key).value, 10);
-    if (Number.isFinite(n) && n > 0) out[key] = n;
+    const input = document.getElementById(key);
+    const n = parseInt(input.value, 10);
+    if (n > 0) out[key] = Math.min(n, Number(input.max));
   }
   for (const key of AR_FLAGS) out[key] = document.getElementById(key).checked;
   for (const key of AR_TEXTS) {

@@ -1,27 +1,34 @@
 "use strict";
 
-const listEl = document.getElementById("list");
-const summaryEl = document.getElementById("summary");
 const statusEl = document.getElementById("status");
+const snoozeAllButton = document.getElementById("snoozeAll");
 
-let current = [];
-
-async function refresh() {
-  const now = Date.now();
-  const res = await arRender(listEl, summaryEl, "reminder", e => arIsOverdue(e, now));
-  current = res.items;
-  document.getElementById("snoozeAll").disabled = current.length === 0;
-  return res;
-}
+/* La fenêtre reste ouverte et se met à jour d'elle-même : un message qui
+   arrive à échéance pendant qu'elle est affichée s'ajoute à la liste. */
+const list = arCreateList({
+  listEl: document.getElementById("list"),
+  summaryEl: document.getElementById("summary"),
+  variant: "reminder",
+  filter: arIsOverdue,
+  onRendered: ({ items, settings }) => {
+    snoozeAllButton.disabled = items.length === 0;
+    snoozeAllButton.title = "Reporter tous ces messages de " +
+      arPlural(settings.snoozeDays, "jour", "jours");
+  }
+});
 
 document.getElementById("close").addEventListener("click", () => window.close());
 
-document.getElementById("snoozeAll").addEventListener("click", async () => {
-  for (const entry of current) {
-    await messenger.runtime.sendMessage({ cmd: "snooze", id: entry.headerMessageId });
-  }
-  statusEl.textContent = "Rappels reportés.";
-  await refresh();
+snoozeAllButton.addEventListener("click", async () => {
+  const ids = list.visibleIds();
+  if (!ids.length) return;
+  const res = await messenger.runtime.sendMessage({ cmd: "snooze", ids });
+  statusEl.textContent = res.ok
+    ? arPlural(res.count, "rappel reporté", "rappels reportés") +
+      " de " + arPlural(res.days, "jour", "jours") + "."
+    : "Aucun rappel n'a été reporté.";
+  await list.refresh();
 });
 
-refresh();
+list.watch();
+list.refresh();

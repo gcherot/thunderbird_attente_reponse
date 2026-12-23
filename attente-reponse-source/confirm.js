@@ -8,7 +8,9 @@ async function init() {
   const key = arConfirmKey(messageId);
   const pending = (await messenger.storage.local.get(key))[key];
   if (!pending) {
-    detail.textContent = "Aucun message à confirmer.";
+    detail.textContent = "Aucun message à confirmer : la demande a déjà été " +
+      "traitée, ou elle a expiré.";
+    document.getElementById("yes").disabled = true;
     return;
   }
   const { info } = pending;
