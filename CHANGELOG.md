@@ -1,13 +1,11 @@
 # Journal des modifications
 
-## En bref
+## 1.2.0
 
-L'extension repère mieux vos questions et les réponses reçues, et ne
-garde plus de données inutiles après un envoi.
-
-## 1.1.0 (version de test)
-
-Vos suivis et vos réglages sont conservés lors de la mise à jour.
+**En bref.** L'extension repère mieux vos questions et les réponses
+reçues, et ne garde plus de données inutiles après un envoi. Tout ce que
+la version 1.1.0 avait apporté est conservé. Vos suivis, vos reports et
+vos réglages aussi, si vous installez cette version par-dessus l'ancienne.
 
 **Repérer vos questions**
 
@@ -32,8 +30,6 @@ Vos suivis et vos réglages sont conservés lors de la mise à jour.
 
 **Après l'envoi**
 
-- Deux messages envoyés coup sur coup ont chacun leur propre demande de
-  confirmation.
 - Si vous confirmez le suivi tardivement, une réponse déjà arrivée est
   retrouvée.
 - L'étiquette et le bouton « Ouvrir » visent le message du dossier
@@ -46,6 +42,24 @@ Vos suivis et vos réglages sont conservés lors de la mise à jour.
 - Un message envoyé avec « Envoyer plus tard » n'est pas suivi
   automatiquement. Vous pouvez le suivre par un clic droit une fois
   qu'il est parti.
+
+## 1.1.0
+
+- La fenêtre de rappel ne s'ouvre plus en plusieurs exemplaires : elle se
+  met à jour et revient au premier plan.
+- Le bouton de la barre d'outils affiche « 3 suivis, 1 échu », accordé
+  selon le nombre. La phrase complète apparaît au survol.
+- La flèche ▾ à côté de « Reporter » permet de choisir la durée du report
+  pour chaque message.
+- Le report décale maintenant la date de rappel prévue. Auparavant, il
+  comptait depuis le jour même : il pouvait rester sans effet, ou avancer
+  un rappel déjà reporté.
+- Les durées suivent le calendrier : juste après un report de trois jours,
+  la liste affiche bien « rappel dans 3 jours ».
+- Les vérifications respectent l'intervalle réglé. Elles avaient lieu en
+  réalité toutes les minutes.
+- Avec « Demander confirmation après l'envoi », deux messages envoyés coup
+  sur coup ont chacun leur propre demande.
 
 ## 1.0.0
 
