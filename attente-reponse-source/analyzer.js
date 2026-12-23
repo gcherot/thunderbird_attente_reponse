@@ -178,3 +178,34 @@ function arNormalizeSubject(s) {
     .trim()
     .toLowerCase();
 }
+
+/* --- Rappels et reports -------------------------------------------- */
+const AR_ONE_DAY = 86400000;
+const AR_MAX_DAYS = 365;
+const AR_SNOOZE_PRESETS = [1, 3, 7, 14, 30];
+
+/* Date à laquelle le rappel d'un message est prévu */
+function arPlannedAt(entry) {
+  return Math.max(entry.dueAt || 0, entry.snoozedUntil || 0);
+}
+
+/* Nombre de jours valide (entier de 1 à 365), sinon null */
+function arParseDays(value) {
+  const s = String(value === undefined || value === null ? "" : value).trim();
+  if (!/^\d{1,3}$/.test(s)) return null;
+  const n = Number(s);
+  return n >= 1 && n <= AR_MAX_DAYS ? n : null;
+}
+
+/* « Reporter de N jours » décale le rappel prévu de N jours. Si cette
+   date est déjà passée, les N jours comptent à partir de maintenant.
+   (En 1.0, le report comptait toujours depuis maintenant : il pouvait
+   rester sans effet, voire avancer un rappel déjà reporté.) */
+function arSnoozeTarget(entry, days, now) {
+  return Math.max(arPlannedAt(entry), now) + days * AR_ONE_DAY;
+}
+
+/* Accord en nombre : en français, le pluriel commence à 2 */
+function arPlural(n, singular, plural) {
+  return n + " " + (Math.abs(n) >= 2 ? plural : singular);
+}

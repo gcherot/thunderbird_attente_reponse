@@ -10,9 +10,16 @@ const AR_DAY = 86400000;
 const AR_REMIND_COOLDOWN = 6 * 3600000; // ne pas re-rappeler avant 6 h
 const AR_KEEP_DONE = 30 * AR_DAY;       // purge de l'historique
 
+/* Attention : en Manifest V3, Thunderbird met ce script en veille après
+   une trentaine de secondes d'inactivité et le relance au prochain
+   événement, en réexécutant tout le fichier. Les variables ci-dessous ne
+   vivent donc que le temps d'un réveil : tout ce qui doit durer plus
+   longtemps est rangé dans messenger.storage. */
 const arComposeCache = new Map();
-let arReminderWindowId = null;
 let arIdentityEmails = null;
+let arReminderOpening = null;   // évite deux ouvertures simultanées
+let arReminderWindowMem = null; // repli si storage.session est indisponible
+let arInitPromise = null;
 
 function arLog(...a) { console.log("[Attente de réponse]", ...a); }
 function arWarn(...a) { console.warn("[Attente de réponse]", ...a); }
@@ -169,10 +176,26 @@ async function arRetagPending() {
   if (changed) await arSetTracked(tracked);
 
   if (remaining > 0) {
-    await messenger.alarms.create(AR_ALARM_RETAG, { periodInMinutes: 1 });
+    if (!(await messenger.alarms.get(AR_ALARM_RETAG))) {
+      await messenger.alarms.create(AR_ALARM_RETAG, { periodInMinutes: 1 });
+    }
   } else {
     await messenger.alarms.clear(AR_ALARM_RETAG);
   }
+}
+
+/* Crée le minuteur de vérification s'il manque, sans jamais relancer un
+   minuteur en cours. Ce fichier étant réexécuté à chaque réveil, la 1.0
+   relançait le minuteur à chaque fois et le faisait sonner toutes les
+   minutes au lieu de l'intervalle réglé. */
+async function arEnsureSweepAlarm(settings) {
+  const period = Math.max(1, settings.checkIntervalMinutes);
+  const existing = await messenger.alarms.get(AR_ALARM_SWEEP);
+  if (existing && existing.periodInMinutes === period) return;
+  await messenger.alarms.create(AR_ALARM_SWEEP, {
+    delayInMinutes: 1,
+    periodInMinutes: period
+  });
 }
 
 /* ---------------------- Détection des réponses --------------------- */
@@ -300,10 +323,20 @@ async function arSweep(force = false) {
   const fresh = await arGetTracked();
   const due = Object.values(fresh).filter(e =>
     e.state === "waiting" &&
-    Math.max(e.dueAt || 0, e.snoozedUntil || 0) <= now &&
+    arPlannedAt(e) <= now &&
     now - (e.lastRemindedAt || 0) > AR_REMIND_COOLDOWN
   );
   if (due.length) await arShowReminder(due, settings);
+
+  // 4. Oublier les confirmations restées sans réponse depuis un jour
+  const { pendingConfirms } = await messenger.storage.local.get("pendingConfirms");
+  if (pendingConfirms) {
+    let purged = false;
+    for (const [key, p] of Object.entries(pendingConfirms)) {
+      if (now - (p.at || 0) > AR_DAY) { delete pendingConfirms[key]; purged = true; }
+    }
+    if (purged) await messenger.storage.local.set({ pendingConfirms });
+  }
 
   await arRetagPending();
   await arUpdateBadge();
@@ -337,27 +370,68 @@ async function arShowReminder(due, settings) {
   await arOpenReminderWindow();
 }
 
-async function arOpenReminderWindow() {
-  if (arReminderWindowId !== null) {
-    try {
-      await messenger.windows.get(arReminderWindowId);
-      await messenger.windows.update(arReminderWindowId, { focused: true });
-      return;
-    } catch (e) { arReminderWindowId = null; }
-  }
+/* L'identifiant de la fenêtre de rappel est rangé dans storage.session :
+   il survit à la mise en veille du script (la 1.0 le gardait en mémoire,
+   le perdait, et ouvrait donc une nouvelle fenêtre à chaque rappel), et
+   il s'efface à la fermeture de Thunderbird, où il n'a plus de sens. */
+async function arGetReminderWindowId() {
   try {
-    const win = await messenger.windows.create({
-      url: "reminder.html",
-      type: "popup",
-      width: 620,
-      height: 540
-    });
-    arReminderWindowId = win.id;
-  } catch (e) { arWarn("ouverture du rappel impossible", e); }
+    const { reminderWindowId } = await messenger.storage.session.get("reminderWindowId");
+    return typeof reminderWindowId === "number" ? reminderWindowId : null;
+  } catch (e) {
+    return arReminderWindowMem;
+  }
 }
 
-messenger.windows.onRemoved.addListener(id => {
-  if (id === arReminderWindowId) arReminderWindowId = null;
+async function arSetReminderWindowId(id) {
+  arReminderWindowMem = id;
+  try {
+    if (id === null) await messenger.storage.session.remove("reminderWindowId");
+    else await messenger.storage.session.set({ reminderWindowId: id });
+  } catch (e) { /* repli en mémoire */ }
+}
+
+async function arFindReminderWindow() {
+  const id = await arGetReminderWindowId();
+  if (id === null) return null;
+  try {
+    return await messenger.windows.get(id);
+  } catch (e) {
+    await arSetReminderWindowId(null); // fermée entre-temps
+    return null;
+  }
+}
+
+/* Ouvre la fenêtre de rappel, ou ramène au premier plan celle qui est
+   déjà ouverte. Elle ne se ferme jamais d'elle-même : elle se met à jour
+   toute seule quand la liste change (voir ui.js). */
+function arOpenReminderWindow() {
+  if (!arReminderOpening) {
+    arReminderOpening = (async () => {
+      const existing = await arFindReminderWindow();
+      if (existing) {
+        const update = { focused: true };
+        if (existing.state === "minimized") update.state = "normal";
+        try { await messenger.windows.update(existing.id, update); }
+        catch (e) { arWarn("impossible de ramener le rappel", e); }
+        return;
+      }
+      try {
+        const win = await messenger.windows.create({
+          url: "reminder.html",
+          type: "popup",
+          width: 620,
+          height: 540
+        });
+        await arSetReminderWindowId(win.id);
+      } catch (e) { arWarn("ouverture du rappel impossible", e); }
+    })().finally(() => { arReminderOpening = null; });
+  }
+  return arReminderOpening;
+}
+
+messenger.windows.onRemoved.addListener(async (id) => {
+  if (id === await arGetReminderWindowId()) await arSetReminderWindowId(null);
 });
 
 messenger.notifications.onClicked.addListener(id => {
@@ -366,13 +440,28 @@ messenger.notifications.onClicked.addListener(id => {
 
 /* ---------------------- Pastille du bouton ------------------------- */
 
+/* Texte affiché à côté de l'icône. Thunderbird affiche le titre comme
+   libellé tant qu'aucun libellé n'est défini : en 1.0, la phrase longue
+   du titre s'affichait donc dans la barre d'outils. Le libellé est
+   maintenant court, et la phrase complète ne sert plus que d'infobulle.
+   Sans message suivi, le libellé est vide : seule l'icône reste. */
+function arButtonLabel(waiting, overdue) {
+  if (!waiting) return "";
+  return arPlural(waiting, "suivi", "suivis") + ", " + arPlural(overdue, "échu", "échus");
+}
+
+function arButtonTitle(waiting, overdue) {
+  if (!waiting) return "Attente de réponse : aucun message suivi";
+  return "Attente de réponse : " +
+    arPlural(waiting, "message suivi", "messages suivis") + ", " +
+    (overdue ? "dont " + arPlural(overdue, "échu", "échus") : "aucun échu");
+}
+
 async function arUpdateBadge() {
   const tracked = await arGetTracked();
   const now = Date.now();
   const waiting = Object.values(tracked).filter(e => e.state === "waiting");
-  const overdue = waiting.filter(e =>
-    Math.max(e.dueAt || 0, e.snoozedUntil || 0) <= now
-  ).length;
+  const overdue = waiting.filter(e => arPlannedAt(e) <= now).length;
 
   try {
     await messenger.action.setBadgeText({
@@ -381,12 +470,11 @@ async function arUpdateBadge() {
     await messenger.action.setBadgeBackgroundColor({
       color: overdue ? "#C0392B" : "#5B7B9A"
     });
-    await messenger.action.setTitle({
-      title: waiting.length
-        ? `Attente de réponse — ${waiting.length} message(s) suivi(s), ${overdue} échu(s)`
-        : "Attente de réponse — aucun message suivi"
-    });
+    await messenger.action.setTitle({ title: arButtonTitle(waiting.length, overdue) });
   } catch (e) { /* le bouton peut ne pas être présent */ }
+  try {
+    await messenger.action.setLabel({ label: arButtonLabel(waiting.length, overdue) });
+  } catch (e) { /* libellé indisponible : l'infobulle reste correcte */ }
 }
 
 /* ---------------------- Envoi de messages -------------------------- */
@@ -456,11 +544,14 @@ messenger.compose.onAfterSend.addListener(async (tab, sendInfo) => {
 
     const settings = await arGetSettings();
     if (settings.confirmBeforeTracking) {
-      await messenger.storage.local.set({
-        pendingConfirm: { headerMessageId, info, at: Date.now() }
-      });
+      // Une entrée par message : en 1.0, une case unique faisait que deux
+      // envois rapprochés se marchaient dessus et que le premier était perdu.
+      const { pendingConfirms } = await messenger.storage.local.get("pendingConfirms");
+      const pending = pendingConfirms || {};
+      pending[headerMessageId] = { headerMessageId, info, at: Date.now() };
+      await messenger.storage.local.set({ pendingConfirms: pending });
       await messenger.windows.create({
-        url: "confirm.html",
+        url: "confirm.html?id=" + encodeURIComponent(headerMessageId),
         type: "popup",
         width: 460,
         height: 260
@@ -535,15 +626,24 @@ messenger.runtime.onMessage.addListener((msg, sender, respond) => {
         break;
       }
       case "snooze": {
+        // msg.id pour un message, msg.ids pour « Tout reporter »
+        const ids = Array.isArray(msg.ids) ? msg.ids : [msg.id];
+        const days = arParseDays(msg.days)
+          || arParseDays(settings.snoozeDays)
+          || AR_DEFAULTS.snoozeDays;
         const tracked = await arGetTracked();
-        const e = tracked[msg.id];
-        if (e) {
-          e.snoozedUntil = Date.now() + (msg.days || settings.snoozeDays) * AR_DAY;
-          e.lastRemindedAt = Date.now();
-          await arSetTracked(tracked);
+        const now = Date.now();
+        let count = 0;
+        for (const id of ids) {
+          const e = tracked[id];
+          if (!e || e.state !== "waiting") continue;
+          e.snoozedUntil = arSnoozeTarget(e, days, now);
+          e.lastRemindedAt = now;
+          count++;
         }
+        if (count) await arSetTracked(tracked);
         await arUpdateBadge();
-        respond({ ok: true });
+        respond({ ok: count > 0, count, days });
         break;
       }
       case "untrack":
@@ -567,13 +667,21 @@ messenger.runtime.onMessage.addListener((msg, sender, respond) => {
         await arSweep(true);
         respond({ ok: true });
         break;
+      case "getPendingConfirm": {
+        const { pendingConfirms } = await messenger.storage.local.get("pendingConfirms");
+        respond({ pending: (pendingConfirms || {})[msg.id] || null });
+        break;
+      }
       case "confirmTracking": {
-        const { pendingConfirm } = await messenger.storage.local.get("pendingConfirm");
-        await messenger.storage.local.remove("pendingConfirm");
-        if (msg.accept && pendingConfirm) {
-          await arTrack(pendingConfirm.headerMessageId, pendingConfirm.info, settings);
+        const { pendingConfirms } = await messenger.storage.local.get("pendingConfirms");
+        const pending = pendingConfirms || {};
+        const entry = pending[msg.id];
+        delete pending[msg.id];
+        await messenger.storage.local.set({ pendingConfirms: pending });
+        if (msg.accept && entry) {
+          await arTrack(entry.headerMessageId, entry.info, settings);
         }
-        respond({ ok: true });
+        respond({ ok: !!entry });
         break;
       }
       case "saveSettings": {
@@ -582,10 +690,8 @@ messenger.runtime.onMessage.addListener((msg, sender, respond) => {
         });
         const fresh = await arGetSettings();
         await arEnsureTag(fresh);
-        await messenger.alarms.clear(AR_ALARM_SWEEP);
-        await messenger.alarms.create(AR_ALARM_SWEEP, {
-          periodInMinutes: Math.max(1, fresh.checkIntervalMinutes)
-        });
+        await arEnsureSweepAlarm(fresh); // recréé seulement si l'intervalle change
+        await arUpdateBadge();
         respond({ ok: true });
         break;
       }
@@ -603,18 +709,24 @@ messenger.alarms.onAlarm.addListener(async (alarm) => {
   else if (alarm.name === AR_ALARM_RETAG) await arRetagPending();
 });
 
+/* Exécuté à chaque réveil du script : chaque étape doit donc pouvoir
+   être répétée sans effet de bord (en particulier, ne pas relancer le
+   minuteur). */
 async function arInit() {
   const settings = await arGetSettings();
   await arEnsureTag(settings);
   await arCreateMenus();
-  await messenger.alarms.create(AR_ALARM_SWEEP, {
-    periodInMinutes: Math.max(1, settings.checkIntervalMinutes),
-    delayInMinutes: 1
-  });
+  await arEnsureSweepAlarm(settings);
   await arUpdateBadge();
-  arLog("prêt — délai de rappel :", settings.delayDays, "jours");
 }
 
-messenger.runtime.onInstalled.addListener(arInit);
-messenger.runtime.onStartup.addListener(arInit);
-arInit().catch(e => arWarn("initialisation échouée", e));
+function arInitOnce() {
+  if (!arInitPromise) {
+    arInitPromise = arInit().catch(e => arWarn("initialisation échouée", e));
+  }
+  return arInitPromise;
+}
+
+messenger.runtime.onInstalled.addListener(() => arInitOnce());
+messenger.runtime.onStartup.addListener(() => arInitOnce());
+arInitOnce();
