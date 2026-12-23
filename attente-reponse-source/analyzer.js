@@ -21,7 +21,7 @@ const AR_DEFAULTS = {
   checkIntervalMinutes: 30,     // fréquence des vérifications
   checkSubject: false,          // chercher aussi le « ? » dans l'objet
   requireSentenceEnd: true,     // ignorer un « ? » suivi d'une lettre ou d'un chiffre
-  ignoreUrls: true,             // ignorer les « ? » des URL et adresses
+  ignoreUrls: true,             // ignorer les « ? » des liens et adresses
   looseReplyMatch: true,        // repli : même objet + même correspondant
   confirmBeforeTracking: false, // demander confirmation après l'envoi
   reminderMode: "window",       // "window" | "notification"
@@ -32,7 +32,7 @@ const AR_DEFAULTS = {
 };
 
 /* --- Corps HTML : convertir en texte, sans les citations ----------- */
-function arHtmlToOwnText(html) {
+function arHtmlToOwnText(html, ignoreLinks) {
   const doc = new DOMParser().parseFromString(String(html || ""), "text/html");
 
   // Signature et ligne « Le … a écrit : » posées par Thunderbird.
@@ -61,6 +61,14 @@ function arHtmlToOwnText(html) {
   for (const el of doc.body.querySelectorAll("*")) {
     el.before(" ");
     el.after(el.matches("br, p, div, li, tr, h1, h2, h3, h4, h5, h6, pre") ? "\n" : " ");
+  }
+
+  // Le texte d'un lien ne compte pas comme une question. Seuls ses « ? »
+  // sont effacés : le reste peut servir à reconnaître un marqueur de coupe.
+  if (ignoreLinks) {
+    for (const link of doc.querySelectorAll("a[href]")) {
+      link.textContent = link.textContent.replaceAll("?", " ");
+    }
   }
   return doc.body.textContent.replace(/\u00a0/g, " "); // espaces insécables
 }
@@ -140,8 +148,9 @@ function arHasQuestion(text, settings) {
   if (!t.trim()) return false;
 
   if (settings.ignoreUrls) {
-    t = t.replace(/\b(?:https?:\/\/|www\.)\S+/gi, " ");
-    t = t.replace(/[\w.+-]+@[\w-]+\.[\w.-]+/g, " ");
+    // Lien ou adresse : tout mot qui contient « / » ou « @ », ou qui
+    // commence par « www. ».
+    t = t.split(/\s+/).filter(word => !/[\/@]|^www\./i.test(word)).join(" ");
   }
 
   const re = settings.requireSentenceEnd
@@ -153,7 +162,9 @@ function arHasQuestion(text, settings) {
 /* --- Point d'entrée : analyse d'un message en cours de rédaction --- */
 function arAnalyzeBody(body, plainTextBody, isPlainText, settings, signatureText) {
   const usePlain = isPlainText === true || (!body && !!plainTextBody);
-  const text = usePlain ? String(plainTextBody || "") : arHtmlToOwnText(body);
+  const text = usePlain
+    ? String(plainTextBody || "")
+    : arHtmlToOwnText(body, settings.ignoreUrls);
 
   return arOwnParts(text.split(/\r?\n/), settings.extraCutMarkers)
     .map((part, i) => arStripSignatureText(part, signatureText, i > 0))
