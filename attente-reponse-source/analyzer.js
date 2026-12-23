@@ -182,10 +182,14 @@ function arExtractEmail(s) {
   return (m ? m[1] : str).trim().toLowerCase();
 }
 
-function arNormalizeSubject(s) {
+/* Objet sans « Re: », « Tr: »…, avec sa casse d'origine */
+function arStripReplyPrefix(s) {
   return String(s || "")
     .replace(/^(\s*(re|ré|rép|rep|fw|fwd|tr|aw|wg)\s*(\[\d+\])?\s*:\s*)+/i, "")
-    .replace(/\s+/g, " ")
-    .trim()
-    .toLowerCase();
+    .trim();
+}
+
+/* Forme de l'objet utilisée pour comparer deux messages */
+function arNormalizeSubject(s) {
+  return arStripReplyPrefix(s).replace(/\s+/g, " ").toLowerCase();
 }

@@ -32,9 +32,11 @@ const AR_ALARM_RETAG = "ar-retag";
 const AR_REMIND_COOLDOWN = 6 * 3600000; // ne pas re-rappeler avant 6 h
 const AR_RETAG_TIMEOUT = 2 * 3600000;   // renoncer à étiqueter après 2 h
 const AR_SCAN_COOLDOWN = 3600000;       // une recherche par message et par heure
+const AR_SCAN_MARGIN = 2 * AR_DAY;      // chevauchement entre deux recherches
 const AR_KEEP_DONE = 30 * AR_DAY;       // purge de l'historique
 const AR_KEEP_PENDING = AR_DAY;         // purge des données d'envoi inutilisées
 
+const arReplyHeaders = new Map(); // en-têtes déjà lus, par numéro de message
 let arReminderWindowId = null;
 let arIdentityEmails = null;
 
@@ -109,15 +111,25 @@ async function arEnsureTag(settings) {
   return settings.tagKey;
 }
 
-async function arFindMessage(headerMessageId) {
+/* Tous les messages d'une recherche : Thunderbird les donne par pages. */
+async function arQueryMessages(query) {
+  const messages = [];
   try {
-    const list = await messenger.messages.query({ headerMessageId });
-    const msgs = (list && list.messages) || [];
-    return msgs[0] || null;
+    let page = await messenger.messages.query(query);
+    messages.push(...page.messages);
+    while (page.id) {
+      page = await messenger.messages.continueList(page.id);
+      messages.push(...page.messages);
+    }
   } catch (e) {
-    arWarn("recherche du message échouée", headerMessageId, e);
-    return null;
+    arWarn("recherche de messages échouée", e);
   }
+  return messages;
+}
+
+async function arFindMessage(headerMessageId) {
+  const copies = await arQueryMessages({ headerMessageId });
+  return copies[0] || null;
 }
 
 async function arApplyTag(headerMessageId, on, settings) {
@@ -235,17 +247,20 @@ async function arRetagPending() {
 /* En-têtes utiles d'un message reçu : identifiants cités, et indication
    qu'il s'agit d'un envoi automatique (absence, accusé de lecture). */
 async function arReadReplyHeaders(messageId) {
+  if (arReplyHeaders.has(messageId)) return arReplyHeaders.get(messageId);
   try {
     const full = await messenger.messages.getFull(messageId);
     const headers = (full && full.headers) || {};
     const read = name => [].concat(headers[name] || []).join(" ").trim();
 
     const autoSubmitted = read("auto-submitted");
-    return {
+    const result = {
       references: read("in-reply-to") + " " + read("references"),
       automatic: (autoSubmitted !== "" && !/^no\b/i.test(autoSubmitted)) ||
         /^multipart\/report\b/i.test(read("content-type"))
     };
+    arReplyHeaders.set(messageId, result);
+    return result;
   } catch (e) {
     return { references: "", automatic: false };
   }
@@ -293,33 +308,26 @@ async function arCheckIncoming(messages) {
 }
 
 /* Recherche rétrospective, pour les réponses arrivées pendant que
-   Thunderbird était fermé ou synchronisées depuis un autre appareil. */
-async function arLookForReply(entry, settings, mine) {
-  const base = arNormalizeSubject(entry.subject);
+   Thunderbird était fermé ou synchronisées depuis un autre appareil.
+   `since` : date à partir de laquelle parcourir les autres messages des
+   destinataires. Ceux qui ont le même objet sont toujours tous relus. */
+async function arLookForReply(entry, settings, mine, since = 0) {
+  const sentAt = entry.sentAt - 60000;
   const queries = [];
 
-  if (base) {
-    queries.push({
-      fromDate: new Date(entry.sentAt - 60000),
-      subject: base
-    });
-  }
-  const firstRecipient = (entry.recipients || [])[0];
-  if (firstRecipient) {
-    queries.push({
-      fromDate: new Date(entry.sentAt - 60000),
-      author: firstRecipient
-    });
+  const subject = arStripReplyPrefix(entry.subject);
+  if (subject) queries.push({ fromDate: new Date(sentAt), subject });
+  for (const author of new Set(entry.recipients || [])) {
+    if (mine.has(author)) continue;
+    queries.push({ fromDate: new Date(Math.max(sentAt, since)), author });
   }
 
-  for (const q of queries) {
-    let candidates = [];
-    try {
-      const list = await messenger.messages.query(q);
-      candidates = (list && list.messages) || [];
-    } catch (e) { continue; }
-
-    for (const msg of candidates.slice(0, 25)) {
+  const seen = new Set(); // un même message peut répondre à plusieurs recherches
+  for (const query of queries) {
+    for (const msg of await arQueryMessages(query)) {
+      const id = msg.headerMessageId || msg.id;
+      if (seen.has(id)) continue;
+      seen.add(id);
       if (await arIsReplyTo(msg, entry, settings, mine)) return true;
     }
   }
@@ -349,7 +357,10 @@ async function arCloseAnswered(settings, force) {
   );
 
   for (const entry of toScan) {
-    if (await arLookForReply(entry, settings, mine)) {
+    // Les messages plus anciens ont été lus lors d'une recherche précédente,
+    // sauf si l'utilisateur demande une vérification complète.
+    const since = force ? 0 : (entry.lastScanAt || 0) - AR_SCAN_MARGIN;
+    if (await arLookForReply(entry, settings, mine, since)) {
       await arMarkDone(entry.headerMessageId);
       continue;
     }
