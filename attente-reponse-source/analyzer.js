@@ -6,9 +6,10 @@
    puis y cherche une question.
 
    Tout ce qui suit une citation, une signature ou un séparateur de
-   transfert est écarté : c'est le coeur de la difficulté n°4 du
-   cahier des charges (« la question de mon correspondant ne doit pas
-   être prise pour la mienne »).
+   transfert est écarté : la question posée par le correspondant, citée
+   dans la réponse, ne doit pas être prise pour celle de l'utilisateur.
+
+   Pure text functions: no Thunderbird API, no storage, no network.
    ------------------------------------------------------------------ */
 
 const AR_DEFAULTS = {
@@ -109,8 +110,8 @@ function arStripSignatureText(text, signatureText) {
   if (!signatureText) return text;
 
   // On repère la première ligne significative de la signature et on
-  // coupe le texte à cet endroit, si elle apparaît dans sa dernière
-  // moitié (une signature ne se trouve jamais au début).
+  // coupe le texte à cet endroit, sauf si elle apparaît dans les
+  // premiers 40 % (une signature ne se trouve jamais au début).
   const sigLine = arHtmlToOwnText(signatureText)
     .split(/\r?\n/)
     .map(l => l.trim())
@@ -161,7 +162,7 @@ function arAnalyzeCompose(details, settings, signatureText) {
   if (!hasQuestion && settings.checkSubject && details.subject) {
     hasQuestion = arHasQuestion(details.subject, settings);
   }
-  return { hasQuestion, ownText: own };
+  return { hasQuestion };
 }
 
 /* --- Utilitaires partagés ----------------------------------------- */

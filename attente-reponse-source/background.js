@@ -1,20 +1,43 @@
 "use strict";
 
 /* ------------------------------------------------------------------
-   background.js — logique principale de « Attente de réponse »
+   background.js — main logic of "Attente de réponse"
+
+   Overview (code comments are in French, as is the interface):
+   1. compose.onBeforeSend: analyzer.js looks for a question in the
+      text typed by the user. The message is never modified.
+   2. compose.onAfterSend: if there is one, the message is added to the
+      "tracked" list and tagged in the Sent folder.
+   3. messages.onNewMailReceived and a periodic alarm: look for replies.
+      When a reply is found, the tag is removed.
+   4. The same alarm shows a reminder for messages without a reply.
+
+   Permissions:
+   - accountsRead:      user's own addresses, to ignore their own messages
+   - messagesRead:      find sent messages, read headers of replies
+   - messagesUpdate:    set or remove the tag on a sent message
+   - messagesTags:      create the tag
+   - messagesTagsList:  check whether the tag already exists
+   - compose:           read the message when it is sent (read only)
+   - storage:           settings and list of tracked messages, local only
+   - alarms:            periodic check
+   - notifications:     optional form of the reminder
+   - menus:             "track / stop tracking" in the message list
+
+   No network request is made. No data leaves Thunderbird.
    ------------------------------------------------------------------ */
 
 const AR_ALARM_SWEEP = "ar-sweep";
 const AR_ALARM_RETAG = "ar-retag";
-const AR_DAY = 86400000;
 const AR_REMIND_COOLDOWN = 6 * 3600000; // ne pas re-rappeler avant 6 h
+const AR_RETAG_TIMEOUT = 2 * 3600000;   // renoncer à étiqueter après 2 h
+const AR_SCAN_COOLDOWN = 3600000;       // une recherche par message et par heure
 const AR_KEEP_DONE = 30 * AR_DAY;       // purge de l'historique
 
 const arComposeCache = new Map();
 let arReminderWindowId = null;
 let arIdentityEmails = null;
 
-function arLog(...a) { console.log("[Attente de réponse]", ...a); }
 function arWarn(...a) { console.warn("[Attente de réponse]", ...a); }
 
 /* ---------------------- Réglages et stockage ---------------------- */
@@ -29,8 +52,22 @@ async function arGetTracked() {
   return tracked || {};
 }
 
-async function arSetTracked(tracked) {
-  await messenger.storage.local.set({ tracked });
+/* Seule fonction qui modifie la liste des messages suivis.
+   Les modifications passent l'une après l'autre et relisent la liste
+   juste avant d'écrire : deux événements simultanés ne peuvent donc pas
+   s'écraser. `change` doit être synchrone ; les opérations lentes
+   (recherche de messages, étiquettes) se font en dehors. */
+let arUpdateQueue = Promise.resolve();
+
+function arUpdateTracked(change) {
+  const update = arUpdateQueue.then(async () => {
+    const tracked = await arGetTracked();
+    const result = change(tracked);
+    await messenger.storage.local.set({ tracked });
+    return result;
+  });
+  arUpdateQueue = update.catch(() => {}); // un échec ne bloque pas la suite
+  return update;
 }
 
 /* ---------------------- Comptes et identités ---------------------- */
@@ -101,53 +138,65 @@ async function arApplyTag(headerMessageId, on, settings) {
 
 async function arTrack(headerMessageId, info, settings) {
   if (!headerMessageId) return;
-  const tracked = await arGetTracked();
   const now = Date.now();
 
-  const entry = tracked[headerMessageId] || {};
-  tracked[headerMessageId] = Object.assign(entry, {
-    headerMessageId,
-    subject: info.subject || entry.subject || "(sans objet)",
-    recipients: (info.recipients && info.recipients.length)
-      ? info.recipients
-      : (entry.recipients || []),
-    sentAt: entry.sentAt || info.sentAt || now,
-    dueAt: now + settings.delayDays * AR_DAY,
-    state: "waiting",
-    tagged: false,
-    snoozedUntil: 0,
-    lastRemindedAt: 0,
-    lastScanAt: 0
+  await arUpdateTracked(tracked => {
+    const previous = tracked[headerMessageId] || {};
+    tracked[headerMessageId] = {
+      headerMessageId,
+      subject: info.subject || previous.subject || "(sans objet)",
+      recipients: (info.recipients && info.recipients.length)
+        ? info.recipients
+        : (previous.recipients || []),
+      sentAt: previous.sentAt || info.sentAt || now,
+      trackedAt: now,
+      dueAt: now + settings.delayDays * AR_DAY,
+      state: "waiting",
+      tagged: false,
+      snoozedUntil: 0,
+      lastRemindedAt: 0,
+      lastScanAt: 0
+    };
   });
 
-  await arSetTracked(tracked);
   await arEnsureTag(settings);
   await arRetagPending();
   await arUpdateBadge();
 }
 
-async function arUntrack(headerMessageId, removeTag = true) {
-  const settings = await arGetSettings();
-  const tracked = await arGetTracked();
-  if (!tracked[headerMessageId]) return;
-  if (removeTag) await arApplyTag(headerMessageId, false, settings);
-  delete tracked[headerMessageId];
-  await arSetTracked(tracked);
+async function arUntrack(headerMessageId) {
+  const existed = await arUpdateTracked(tracked => {
+    const found = headerMessageId in tracked;
+    delete tracked[headerMessageId];
+    return found;
+  });
+  if (!existed) return;
+  await arApplyTag(headerMessageId, false, await arGetSettings());
   await arUpdateBadge();
 }
 
-async function arMarkDone(headerMessageId, reason) {
-  const settings = await arGetSettings();
-  const tracked = await arGetTracked();
-  const entry = tracked[headerMessageId];
-  if (!entry || entry.state === "done") return;
-  await arApplyTag(headerMessageId, false, settings);
-  entry.state = "done";
-  entry.doneAt = Date.now();
-  entry.doneReason = reason || "reply";
-  await arSetTracked(tracked);
+/* Clôt un suivi : réponse détectée, ou « Réponse reçue » cliqué. */
+async function arMarkDone(headerMessageId) {
+  const closed = await arUpdateTracked(tracked => {
+    const entry = tracked[headerMessageId];
+    if (!entry || entry.state === "done") return false;
+    entry.state = "done";
+    entry.doneAt = Date.now();
+    return true;
+  });
+  if (!closed) return;
+  await arApplyTag(headerMessageId, false, await arGetSettings());
   await arUpdateBadge();
-  arLog("réponse détectée :", entry.subject);
+}
+
+async function arSnooze(headerMessageId, days) {
+  await arUpdateTracked(tracked => {
+    const entry = tracked[headerMessageId];
+    if (!entry) return;
+    entry.snoozedUntil = Date.now() + days * AR_DAY;
+    entry.lastRemindedAt = Date.now();
+  });
+  await arUpdateBadge();
 }
 
 /* La copie dans « Envoyés » n'est pas toujours disponible tout de
@@ -155,18 +204,24 @@ async function arMarkDone(headerMessageId, reason) {
    suivis non étiquetés. */
 async function arRetagPending() {
   const settings = await arGetSettings();
-  const tracked = await arGetTracked();
+  const pending = Object.values(await arGetTracked())
+    .filter(e => e.state === "waiting" && !e.tagged);
   let remaining = 0;
-  let changed = false;
 
-  for (const entry of Object.values(tracked)) {
-    if (entry.state !== "waiting" || entry.tagged) continue;
-    const ok = await arApplyTag(entry.headerMessageId, true, settings);
-    if (ok) { entry.tagged = true; changed = true; }
-    else if (Date.now() - entry.sentAt < 2 * 3600000) remaining++;
-    else { entry.tagged = true; changed = true; } // on renonce après 2 h
+  for (const { headerMessageId, sentAt, trackedAt } of pending) {
+    const applied = await arApplyTag(headerMessageId, true, settings);
+    const giveUp = Date.now() - (trackedAt || sentAt) >= AR_RETAG_TIMEOUT;
+    if (!applied && !giveUp) { remaining++; continue; }
+
+    const stillWaiting = await arUpdateTracked(tracked => {
+      const entry = tracked[headerMessageId];
+      if (!entry || entry.state !== "waiting") return false;
+      entry.tagged = true;
+      return true;
+    });
+    // Le suivi a été clos pendant l'étiquetage : ne pas laisser l'étiquette.
+    if (applied && !stillWaiting) await arApplyTag(headerMessageId, false, settings);
   }
-  if (changed) await arSetTracked(tracked);
 
   if (remaining > 0) {
     await messenger.alarms.create(AR_ALARM_RETAG, { periodInMinutes: 1 });
@@ -177,15 +232,22 @@ async function arRetagPending() {
 
 /* ---------------------- Détection des réponses --------------------- */
 
-async function arReferencesOf(messageId) {
+/* En-têtes utiles d'un message reçu : identifiants cités, et indication
+   qu'il s'agit d'un envoi automatique (absence, accusé de lecture). */
+async function arReadReplyHeaders(messageId) {
   try {
     const full = await messenger.messages.getFull(messageId);
-    const h = (full && full.headers) || {};
-    return []
-      .concat(h["in-reply-to"] || [], h["references"] || [])
-      .join(" ");
+    const headers = (full && full.headers) || {};
+    const read = name => [].concat(headers[name] || []).join(" ").trim();
+
+    const autoSubmitted = read("auto-submitted");
+    return {
+      references: read("in-reply-to") + " " + read("references"),
+      automatic: (autoSubmitted !== "" && !/^no\b/i.test(autoSubmitted)) ||
+        /^multipart\/report\b/i.test(read("content-type"))
+    };
   } catch (e) {
-    return "";
+    return { references: "", automatic: false };
   }
 }
 
@@ -202,8 +264,9 @@ async function arIsReplyTo(msg, entry, settings, mine) {
   // Preuve certaine : les en-têtes de conversation citent notre message.
   // On ne lit le message complet que si la piste est déjà plausible,
   // pour éviter de télécharger inutilement des messages IMAP.
-  const refs = await arReferencesOf(msg.id);
-  if (refs && refs.includes(entry.headerMessageId)) return true;
+  const { references, automatic } = await arReadReplyHeaders(msg.id);
+  if (automatic) return false;
+  if (references.includes(entry.headerMessageId)) return true;
 
   // Repli pour les logiciels qui n'envoient pas ces en-têtes.
   return settings.looseReplyMatch && sameSubject && fromRecipient;
@@ -222,8 +285,8 @@ async function arCheckIncoming(messages) {
       if (entry.state !== "waiting") continue;
       if (msg.date && new Date(msg.date).getTime() < entry.sentAt - 60000) continue;
       if (await arIsReplyTo(msg, entry, settings, mine)) {
-        entry.state = "done";
-        await arMarkDone(entry.headerMessageId, "reply");
+        entry.state = "done"; // copie locale : ne plus tester ce suivi ici
+        await arMarkDone(entry.headerMessageId);
       }
     }
   }
@@ -268,57 +331,62 @@ async function arLookForReply(entry, settings, mine) {
 async function arSweep(force = false) {
   arIdentityEmails = null; // le cache peut être périmé (nouveau compte)
   const settings = await arGetSettings();
-  const tracked = await arGetTracked();
-  const now = Date.now();
-  const mine = await arGetIdentityEmails();
-  let changed = false;
-
-  // 1. Chercher des réponses passées inaperçues
-  for (const entry of Object.values(tracked)) {
-    if (entry.state !== "waiting") continue;
-    if (!force && now - (entry.lastScanAt || 0) < 3600000) continue;
-    entry.lastScanAt = now;
-    changed = true;
-    if (await arLookForReply(entry, settings, mine)) {
-      await arApplyTag(entry.headerMessageId, false, settings);
-      entry.state = "done";
-      entry.doneAt = now;
-      entry.doneReason = "reply";
-    }
-  }
-
-  // 2. Purger l'historique
-  for (const [key, entry] of Object.entries(tracked)) {
-    if (entry.state === "done" && now - (entry.doneAt || 0) > AR_KEEP_DONE) {
-      delete tracked[key];
-      changed = true;
-    }
-  }
-  if (changed) await arSetTracked(tracked);
-
-  // 3. Rappeler les messages échus
-  const fresh = await arGetTracked();
-  const due = Object.values(fresh).filter(e =>
-    e.state === "waiting" &&
-    Math.max(e.dueAt || 0, e.snoozedUntil || 0) <= now &&
-    now - (e.lastRemindedAt || 0) > AR_REMIND_COOLDOWN
-  );
-  if (due.length) await arShowReminder(due, settings);
-
+  await arCloseAnswered(settings, force);
+  await arPurgeHistory();
+  await arRemindOverdue(settings);
   await arRetagPending();
   await arUpdateBadge();
+}
+
+/* Chercher des réponses passées inaperçues */
+async function arCloseAnswered(settings, force) {
+  const mine = await arGetIdentityEmails();
+  const now = Date.now();
+  const toScan = Object.values(await arGetTracked()).filter(e =>
+    e.state === "waiting" &&
+    (force || now - (e.lastScanAt || 0) >= AR_SCAN_COOLDOWN)
+  );
+
+  for (const entry of toScan) {
+    if (await arLookForReply(entry, settings, mine)) {
+      await arMarkDone(entry.headerMessageId);
+      continue;
+    }
+    await arUpdateTracked(tracked => {
+      const current = tracked[entry.headerMessageId];
+      if (current) current.lastScanAt = now;
+    });
+  }
+}
+
+/* Effacer les suivis clos depuis longtemps */
+async function arPurgeHistory() {
+  const now = Date.now();
+  await arUpdateTracked(tracked => {
+    for (const [id, entry] of Object.entries(tracked)) {
+      if (entry.state === "done" && now - (entry.doneAt || 0) > AR_KEEP_DONE) {
+        delete tracked[id];
+      }
+    }
+  });
+}
+
+/* Rappeler les messages échus */
+async function arRemindOverdue(settings) {
+  const now = Date.now();
+  const due = await arUpdateTracked(tracked => {
+    const list = Object.values(tracked).filter(e =>
+      arIsOverdue(e, now) && now - (e.lastRemindedAt || 0) > AR_REMIND_COOLDOWN
+    );
+    for (const entry of list) entry.lastRemindedAt = now;
+    return list;
+  });
+  if (due.length) await arShowReminder(due, settings);
 }
 
 /* ---------------------- Rappel ------------------------------------- */
 
 async function arShowReminder(due, settings) {
-  const tracked = await arGetTracked();
-  const now = Date.now();
-  for (const e of due) {
-    if (tracked[e.headerMessageId]) tracked[e.headerMessageId].lastRemindedAt = now;
-  }
-  await arSetTracked(tracked);
-
   if (settings.reminderMode === "notification") {
     const titre = due.length === 1
       ? "1 message sans réponse"
@@ -370,9 +438,7 @@ async function arUpdateBadge() {
   const tracked = await arGetTracked();
   const now = Date.now();
   const waiting = Object.values(tracked).filter(e => e.state === "waiting");
-  const overdue = waiting.filter(e =>
-    Math.max(e.dueAt || 0, e.snoozedUntil || 0) <= now
-  ).length;
+  const overdue = waiting.filter(e => arIsOverdue(e, now)).length;
 
   try {
     await messenger.action.setBadgeText({
@@ -433,7 +499,7 @@ messenger.compose.onAfterSend.addListener(async (tab, sendInfo) => {
   try {
     if (!sendInfo || sendInfo.error) return;
     const headerMessageId = sendInfo.headerMessageId;
-    if (!headerMessageId) return; // « Envoyer plus tard » : rien à suivre encore
+    if (!headerMessageId) return; // « Envoyer plus tard » : pas d'identifiant, donc pas de suivi
 
     const key = "compose:" + tab.id;
     const stored = (await messenger.storage.local.get(key))[key];
@@ -468,7 +534,6 @@ messenger.compose.onAfterSend.addListener(async (tab, sendInfo) => {
       return;
     }
     await arTrack(headerMessageId, info, settings);
-    arLog("suivi ouvert :", info.subject);
   } catch (e) {
     arWarn("traitement après envoi échoué", e);
   }
@@ -518,82 +583,77 @@ messenger.menus.onClicked.addListener(async (info) => {
         sentAt: msg.date ? new Date(msg.date).getTime() : Date.now()
       }, settings);
     } else if (info.menuItemId === "ar-untrack") {
-      await arUntrack(msg.headerMessageId, true);
+      await arUntrack(msg.headerMessageId);
     }
   }
 });
 
-/* ---------------------- Messages internes -------------------------- */
+/* ---------------------- Messages internes --------------------------
+   Commandes envoyées par les pages de l'extension (popup, rappel,
+   confirmation, réglages). Chaque fonction renvoie la réponse. */
+
+const AR_COMMANDS = {
+  async getState() {
+    return {
+      tracked: await arGetTracked(),
+      settings: await arGetSettings(),
+      now: Date.now()
+    };
+  },
+
+  async snooze({ id, days }) {
+    await arSnooze(id, days || (await arGetSettings()).snoozeDays);
+    return { ok: true };
+  },
+
+  async untrack({ id }) {
+    await arUntrack(id);
+    return { ok: true };
+  },
+
+  async markDone({ id }) {
+    await arMarkDone(id);
+    return { ok: true };
+  },
+
+  async open({ id }) {
+    const found = await arFindMessage(id);
+    if (!found) return { ok: false };
+    await messenger.messageDisplay.open({ messageId: found.id });
+    return { ok: true };
+  },
+
+  async sweep() {
+    await arSweep(true);
+    return { ok: true };
+  },
+
+  async confirmTracking({ accept }) {
+    const { pendingConfirm } = await messenger.storage.local.get("pendingConfirm");
+    await messenger.storage.local.remove("pendingConfirm");
+    if (accept && pendingConfirm) {
+      await arTrack(pendingConfirm.headerMessageId, pendingConfirm.info, await arGetSettings());
+    }
+    return { ok: true };
+  },
+
+  async saveSettings({ settings }) {
+    const saved = Object.assign({}, AR_DEFAULTS, settings || {});
+    await messenger.storage.local.set({ settings: saved });
+    await arEnsureTag(saved);
+    await arScheduleSweep(saved);
+    return { ok: true };
+  }
+};
 
 messenger.runtime.onMessage.addListener((msg, sender, respond) => {
-  (async () => {
-    const settings = await arGetSettings();
-    switch (msg && msg.cmd) {
-      case "getState": {
-        const tracked = await arGetTracked();
-        respond({ tracked, settings, now: Date.now() });
-        break;
-      }
-      case "snooze": {
-        const tracked = await arGetTracked();
-        const e = tracked[msg.id];
-        if (e) {
-          e.snoozedUntil = Date.now() + (msg.days || settings.snoozeDays) * AR_DAY;
-          e.lastRemindedAt = Date.now();
-          await arSetTracked(tracked);
-        }
-        await arUpdateBadge();
-        respond({ ok: true });
-        break;
-      }
-      case "untrack":
-        await arUntrack(msg.id, true);
-        respond({ ok: true });
-        break;
-      case "markDone":
-        await arMarkDone(msg.id, "manual");
-        respond({ ok: true });
-        break;
-      case "open": {
-        const found = await arFindMessage(msg.id);
-        if (found) {
-          try { await messenger.messageDisplay.open({ messageId: found.id }); }
-          catch (e) { arWarn("ouverture impossible", e); }
-        }
-        respond({ ok: !!found });
-        break;
-      }
-      case "sweep":
-        await arSweep(true);
-        respond({ ok: true });
-        break;
-      case "confirmTracking": {
-        const { pendingConfirm } = await messenger.storage.local.get("pendingConfirm");
-        await messenger.storage.local.remove("pendingConfirm");
-        if (msg.accept && pendingConfirm) {
-          await arTrack(pendingConfirm.headerMessageId, pendingConfirm.info, settings);
-        }
-        respond({ ok: true });
-        break;
-      }
-      case "saveSettings": {
-        await messenger.storage.local.set({
-          settings: Object.assign({}, AR_DEFAULTS, msg.settings || {})
-        });
-        const fresh = await arGetSettings();
-        await arEnsureTag(fresh);
-        await messenger.alarms.clear(AR_ALARM_SWEEP);
-        await messenger.alarms.create(AR_ALARM_SWEEP, {
-          periodInMinutes: Math.max(1, fresh.checkIntervalMinutes)
-        });
-        respond({ ok: true });
-        break;
-      }
-      default:
-        respond({ ok: false });
-    }
-  })().catch(e => { arWarn("commande échouée", e); respond({ ok: false }); });
-  return true;
+  const known = msg && Object.hasOwn(AR_COMMANDS, msg.cmd);
+  if (!known) return false;
+  AR_COMMANDS[msg.cmd](msg).then(respond, e => {
+    arWarn("commande échouée", e);
+    respond({ ok: false });
+  });
+  return true; // la réponse est asynchrone
 });
 
 /* ---------------------- Démarrage ---------------------------------- */
@@ -603,18 +663,32 @@ messenger.alarms.onAlarm.addListener(async (alarm) => {
   else if (alarm.name === AR_ALARM_RETAG) await arRetagPending();
 });
 
-async function arInit() {
-  const settings = await arGetSettings();
-  await arEnsureTag(settings);
-  await arCreateMenus();
+async function arScheduleSweep(settings) {
   await messenger.alarms.create(AR_ALARM_SWEEP, {
-    periodInMinutes: Math.max(1, settings.checkIntervalMinutes),
-    delayInMinutes: 1
+    delayInMinutes: 1,
+    periodInMinutes: Math.max(1, settings.checkIntervalMinutes)
   });
-  await arUpdateBadge();
-  arLog("prêt — délai de rappel :", settings.delayDays, "jours");
 }
 
-messenger.runtime.onInstalled.addListener(arInit);
-messenger.runtime.onStartup.addListener(arInit);
-arInit().catch(e => arWarn("initialisation échouée", e));
+/* Installation ou mise à jour. Les menus sont ensuite conservés par
+   Thunderbird : inutile de les recréer à chaque démarrage. */
+messenger.runtime.onInstalled.addListener(async () => {
+  await arEnsureTag(await arGetSettings());
+  await arCreateMenus();
+});
+
+/* Cet écouteur, même vide, fait charger cette page au démarrage de
+   Thunderbird, ce qui exécute arStart() ci-dessous. */
+messenger.runtime.onStartup.addListener(() => {});
+
+/* Exécuté à chaque chargement de cette page. Thunderbird la décharge
+   quand elle est inactive et la recharge à chaque événement : ne pas
+   recréer une alarme existante, sinon son délai repartirait de zéro. */
+async function arStart() {
+  if (!await messenger.alarms.get(AR_ALARM_SWEEP)) {
+    await arScheduleSweep(await arGetSettings());
+  }
+  await arUpdateBadge();
+}
+
+arStart().catch(e => arWarn("initialisation échouée", e));

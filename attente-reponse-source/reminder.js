@@ -8,9 +8,7 @@ let current = [];
 
 async function refresh() {
   const now = Date.now();
-  const res = await arRender(listEl, summaryEl, "reminder", e =>
-    e.state === "waiting" && Math.max(e.dueAt || 0, e.snoozedUntil || 0) <= now
-  );
+  const res = await arRender(listEl, summaryEl, "reminder", e => arIsOverdue(e, now));
   current = res.items;
   document.getElementById("snoozeAll").disabled = current.length === 0;
   return res;

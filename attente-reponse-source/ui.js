@@ -1,9 +1,7 @@
 "use strict";
 
-const AR_DAY_MS = 86400000;
-
 function arDays(ms) {
-  return Math.max(0, Math.floor(ms / AR_DAY_MS));
+  return Math.max(0, Math.floor(ms / AR_DAY));
 }
 
 function arDelayLabel(entry, now) {
@@ -16,8 +14,8 @@ function arDelayLabel(entry, now) {
 /* Construit une ligne de la liste. `variant` vaut "popup" ou "reminder". */
 function arBuildItem(entry, now, variant, handlers) {
   const li = document.createElement("li");
-  const late = Math.max(entry.dueAt || 0, entry.snoozedUntil || 0) <= now;
-  li.className = "item" + (entry.state === "done" ? " done" : late ? " late" : "");
+  const late = arIsOverdue(entry, now);
+  li.className = "item" + (late ? " late" : "");
 
   const subject = document.createElement("span");
   subject.className = "subject";
@@ -28,20 +26,16 @@ function arBuildItem(entry, now, variant, handlers) {
   meta.className = "meta";
   const who = (entry.recipients || []).join(", ") || "destinataire inconnu";
   meta.textContent = who + " — " + arDelayLabel(entry, now);
-  if (entry.state === "done") {
-    meta.textContent += " — réponse reçue";
-  } else if (late) {
+  if (late) {
     const flag = document.createElement("span");
     flag.className = "badge-late";
     flag.textContent = "  · sans réponse";
     meta.appendChild(flag);
   } else {
-    const left = arDays(Math.max(entry.dueAt, entry.snoozedUntil || 0) - now);
+    const left = arDays(arDueTime(entry) - now);
     meta.textContent += " — rappel dans " + (left === 0 ? "moins d'un jour" : left + " jour(s)");
   }
   li.appendChild(meta);
-
-  if (entry.state === "done") return li;
 
   const actions = document.createElement("div");
   actions.className = "actions";
@@ -103,9 +97,7 @@ async function arRender(listEl, summaryEl, variant, filter) {
 
   if (summaryEl) {
     const waiting = all.filter(e => e.state === "waiting").length;
-    const late = all.filter(e =>
-      e.state === "waiting" && Math.max(e.dueAt || 0, e.snoozedUntil || 0) <= now
-    ).length;
+    const late = all.filter(e => arIsOverdue(e, now)).length;
     summaryEl.textContent = waiting
       ? `${waiting} message(s) suivi(s), dont ${late} sans réponse depuis plus de ${state.settings.delayDays} jours.`
       : "Aucun message suivi pour le moment.";
