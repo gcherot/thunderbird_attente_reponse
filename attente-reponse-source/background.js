@@ -759,10 +759,31 @@ async function arScheduleSweep(settings) {
 
 /* Installation ou mise à jour. Les menus sont ensuite conservés par
    Thunderbird : inutile de les recréer à chaque démarrage. */
-messenger.runtime.onInstalled.addListener(async () => {
+messenger.runtime.onInstalled.addListener(async (details) => {
   await arEnsureTag(await arGetSettings());
   await arCreateMenus();
+  if (details.reason === "update" && arNeverTagged(details.previousVersion)) {
+    await arTagOldTracked();
+  }
 });
+
+/* Les versions 1.0.x et 1.1.x n'avaient pas la permission
+   messagesTagsList : elles ne pouvaient pas créer l'étiquette, mais
+   notaient quand même les messages comme étiquetés. */
+function arNeverTagged(previousVersion) {
+  return !previousVersion || /^1\.[01](\.|$)/.test(previousVersion);
+}
+
+/* Pose l'étiquette manquante sur les messages déjà suivis. Seul
+   `tagged` change : les dates et les reports sont conservés. */
+async function arTagOldTracked() {
+  await arUpdateTracked(tracked => {
+    for (const entry of Object.values(tracked)) {
+      if (entry.state === "waiting") entry.tagged = false;
+    }
+  });
+  await arRetagPending();
+}
 
 /* Démarrage de Thunderbird. Cet écouteur fait aussi charger cette page,
    ce qui exécute arStart() ci-dessous. Les numéros d'onglet repartent de
