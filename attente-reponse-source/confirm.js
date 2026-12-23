@@ -17,6 +17,9 @@ async function init() {
 }
 
 async function answer(accept) {
+  // Une seule réponse possible : un double clic afficherait une erreur à tort.
+  for (const button of document.querySelectorAll("button")) button.disabled = true;
+
   const res = await messenger.runtime.sendMessage({
     cmd: "confirmTracking", id: messageId, accept
   });
