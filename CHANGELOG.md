@@ -5,7 +5,9 @@
 L'extension repère mieux vos questions et les réponses reçues, et ne
 garde plus de données inutiles après un envoi.
 
-## 1.0.0 (pas encore publiée)
+## 1.1.0 (version de test)
+
+Vos suivis et vos réglages sont conservés lors de la mise à jour.
 
 **Repérer vos questions**
 
@@ -44,3 +46,7 @@ garde plus de données inutiles après un envoi.
 - Un message envoyé avec « Envoyer plus tard » n'est pas suivi
   automatiquement. Vous pouvez le suivre par un clic droit une fois
   qu'il est parti.
+
+## 1.0.0
+
+Première version.

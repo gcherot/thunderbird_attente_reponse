@@ -13,8 +13,12 @@ suivantes tant que les API utilisées ne changent pas.
 2. Menu ☰ → **Modules complémentaires et thèmes**.
 3. Cliquez sur la roue dentée en haut à droite → **Installer un module
    depuis un fichier…**
-4. Choisissez `attente-reponse-1.0.0.xpi`.
+4. Choisissez `attente-reponse-1.1.0.xpi`.
 5. Acceptez les autorisations demandées.
+
+Si une version précédente est déjà installée, installez la nouvelle
+par-dessus, **sans désinstaller l'ancienne** : vos suivis et vos réglages
+sont conservés. Désinstaller l'extension les effacerait.
 
 Pour développer sans réinstaller à chaque fois : Modules complémentaires
 → roue dentée → **Déboguer des modules** → **Charger un module
@@ -105,18 +109,26 @@ par Thunderbird avec votre serveur de messagerie.
 
 ## Publier cette extension
 
-L'identifiant, l'auteur (dans `manifest.json`) et la licence MIT (dans
-`LICENSE`) sont remplis. L'identifiant,
-`gcherot.attente-reponse@addons.thunderbird.net`, ne doit plus jamais
-changer une fois l'extension publiée.
+L'auteur (dans `manifest.json`) et la licence MIT (dans `LICENSE`) sont
+remplis.
+
+L'identifiant actuel, `attente-reponse@local.addon`, est provisoire : il
+sert à la période de test. Avant de publier, remplacez-le dans
+`manifest.json` par `gcherot.attente-reponse@addons.thunderbird.net`, en
+adaptant `gcherot` à votre pseudo sur addons.thunderbird.net. Une fois
+l'extension publiée, l'identifiant ne doit plus jamais changer.
+
+Avec ce nouvel identifiant, Thunderbird verra une autre extension : les
+suivis et les réglages de la version de test ne seront pas repris.
+Désinstallez alors la version de test, pour ne pas avoir les deux.
 
 Pour construire le `.xpi`, compressez le **contenu** du dossier (pas le
 dossier lui-même), sans `README.md` ni fichiers cachés :
 
 ```
 cd attente-reponse-source
-rm -f ../attente-reponse-1.0.0.xpi
-zip -r -X ../attente-reponse-1.0.0.xpi . -x README.md '.*' '*/.*'
+rm -f ../attente-reponse-1.1.0.xpi
+zip -r -X ../attente-reponse-1.1.0.xpi . -x README.md '.*' '*/.*'
 ```
 
 Pour un dépôt public, le code est déjà lisible tel quel : pas de
