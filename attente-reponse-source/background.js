@@ -127,18 +127,27 @@ async function arQueryMessages(query) {
   return messages;
 }
 
-async function arFindMessage(headerMessageId) {
-  const copies = await arQueryMessages({ headerMessageId });
-  return copies[0] || null;
+/* Un message peut exister en plusieurs copies (message envoyé à soi-même,
+   liste de diffusion) : préférer celle du dossier « Envoyés ». */
+function arPickSentCopy(copies) {
+  const isSent = msg => msg.folder?.specialUse?.includes("sent");
+  return copies.find(isSent) || copies[0] || null;
 }
 
+/* Pose l'étiquette sur la copie envoyée, ou la retire de toutes les
+   copies qui la portent. Renvoie false si le message est introuvable. */
 async function arApplyTag(headerMessageId, on, settings) {
-  const msg = await arFindMessage(headerMessageId);
-  if (!msg) return false;
+  const copies = await arQueryMessages({ headerMessageId });
+  if (!copies.length) return false;
+  const targets = on
+    ? [arPickSentCopy(copies)]
+    : copies.filter(msg => (msg.tags || []).includes(settings.tagKey));
   try {
-    const current = new Set(msg.tags || []);
-    if (on) current.add(settings.tagKey); else current.delete(settings.tagKey);
-    await messenger.messages.update(msg.id, { tags: Array.from(current) });
+    for (const msg of targets) {
+      const tags = new Set(msg.tags || []);
+      if (on) tags.add(settings.tagKey); else tags.delete(settings.tagKey);
+      await messenger.messages.update(msg.id, { tags: Array.from(tags) });
+    }
     return true;
   } catch (e) {
     arWarn("mise à jour de l'étiquette échouée", e);
@@ -646,7 +655,7 @@ const AR_COMMANDS = {
   },
 
   async open({ id }) {
-    const found = await arFindMessage(id);
+    const found = arPickSentCopy(await arQueryMessages({ headerMessageId: id }));
     if (!found) return { ok: false };
     await messenger.messageDisplay.open({ messageId: found.id });
     return { ok: true };
