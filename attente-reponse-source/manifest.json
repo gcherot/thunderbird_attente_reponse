@@ -1,12 +1,12 @@
 {
   "manifest_version": 3,
   "name": "Attente de réponse",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Marque les messages envoyés qui posent une question, rappelle ceux restés sans réponse, et retire la marque dès que votre correspondant répond.",
   "author": "Guénolé CHEROT",
   "browser_specific_settings": {
     "gecko": {
-      "id": "gcherot.attente-reponse@addons.thunderbird.net",
+      "id": "attente-reponse@local.addon",
       "strict_min_version": "128.0"
     }
   },
