@@ -384,12 +384,14 @@ async function arPurgeHistory() {
 }
 
 /* Effacer les données d'un envoi resté sans suite (envoi annulé ou
-   interrompu) depuis plus de `maxAge` millisecondes. */
+   interrompu, confirmation fermée sans réponse) depuis plus de `maxAge`
+   millisecondes, et l'ancienne clé unique « pendingConfirm ». */
 async function arPurgePending(maxAge) {
   const limit = Date.now() - maxAge;
   const stored = await messenger.storage.local.get(null);
   const old = Object.keys(stored).filter(key =>
-    key.startsWith("compose:") && (stored[key].at || 0) <= limit
+    key === "pendingConfirm" ||
+    (/^(compose|confirm):/.test(key) && (stored[key].at || 0) <= limit)
   );
   if (old.length) await messenger.storage.local.remove(old);
 }
@@ -550,10 +552,10 @@ messenger.compose.onAfterSend.addListener(async (tab, sendInfo) => {
     const settings = await arGetSettings();
     if (settings.confirmBeforeTracking) {
       await messenger.storage.local.set({
-        pendingConfirm: { headerMessageId, info, at: Date.now() }
+        [arConfirmKey(headerMessageId)]: { info, at: Date.now() }
       });
       await messenger.windows.create({
-        url: "confirm.html",
+        url: "confirm.html?id=" + encodeURIComponent(headerMessageId),
         type: "popup",
         width: 460,
         height: 260
@@ -655,12 +657,12 @@ const AR_COMMANDS = {
     return { ok: true };
   },
 
-  async confirmTracking({ accept }) {
-    const { pendingConfirm } = await messenger.storage.local.get("pendingConfirm");
-    await messenger.storage.local.remove("pendingConfirm");
-    if (accept && pendingConfirm) {
-      await arTrack(pendingConfirm.headerMessageId, pendingConfirm.info, await arGetSettings());
-    }
+  async confirmTracking({ id, accept }) {
+    const key = arConfirmKey(id);
+    const pending = (await messenger.storage.local.get(key))[key];
+    await messenger.storage.local.remove(key);
+    if (!pending) return { ok: false };
+    if (accept) await arTrack(id, pending.info, await arGetSettings());
     return { ok: true };
   },
 

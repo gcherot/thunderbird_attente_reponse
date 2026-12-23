@@ -1,19 +1,30 @@
 "use strict";
 
+// Message concerné : chaque fenêtre ne traite que le sien.
+const messageId = new URLSearchParams(location.search).get("id");
+const detail = document.getElementById("detail");
+
 async function init() {
-  const { pendingConfirm } = await messenger.storage.local.get("pendingConfirm");
-  const detail = document.getElementById("detail");
-  if (!pendingConfirm) {
+  const key = arConfirmKey(messageId);
+  const pending = (await messenger.storage.local.get(key))[key];
+  if (!pending) {
     detail.textContent = "Aucun message à confirmer.";
     return;
   }
-  const info = pendingConfirm.info || {};
+  const { info } = pending;
   const who = (info.recipients || []).join(", ") || "destinataire inconnu";
   detail.textContent = `« ${info.subject || "(sans objet)"} » à ${who} contient une question.`;
 }
 
 async function answer(accept) {
-  await messenger.runtime.sendMessage({ cmd: "confirmTracking", accept });
+  const res = await messenger.runtime.sendMessage({
+    cmd: "confirmTracking", id: messageId, accept
+  });
+  if (accept && !res.ok) {
+    detail.textContent = "Ce message n'a pas pu être suivi. Vous pouvez le suivre " +
+      "par un clic droit dans la liste des messages.";
+    return;
+  }
   window.close();
 }
 
