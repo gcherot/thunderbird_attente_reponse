@@ -1,13 +1,16 @@
 "use strict";
 
 /* ------------------------------------------------------------------
-   common.js — shared by the background page, the popup, the
-   reminder window and the confirmation window.
+   common.js — shared by the background page, the popup, the reminder
+   window, the confirmation window and the settings page.
    ------------------------------------------------------------------ */
 
 const AR_DAY = 86400000; // un jour, en millisecondes
 const AR_MAX_DAYS = 365; // report le plus long
 const AR_SNOOZE_PRESETS = [1, 3, 7, 14, 30]; // reports proposés, en jours
+
+const AR_FILE_MAX_SIZE = 5000000; // taille maximale d'un fichier importé
+const AR_FILE_TOO_BIG = "Ce fichier est trop gros (5 Mo au plus).";
 
 /* Moment où le message doit être rappelé, report éventuel compris. */
 function arDueTime(entry) {

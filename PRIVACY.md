@@ -23,5 +23,15 @@ Un message suivi reste enregistré tant qu'il n'a pas reçu de réponse ; il
 est effacé environ 30 jours après la réponse (ou après votre clic sur
 « Réponse reçue »). « Ne plus suivre » l'efface immédiatement.
 
+Si vous cliquez sur « Exporter… » dans les réglages, et seulement dans ce
+cas, l'extension crée un fichier contenant vos réglages et, pour chaque
+message en attente, son objet, ses destinataires, son identifiant et ses
+dates. Ces informations y sont écrites en clair. Le fichier est enregistré
+sur votre ordinateur, à l'endroit que vous choisissez, et l'extension ne le
+transmet jamais. C'est à vous de le protéger et de le supprimer.
+
+« Importer… » lit seulement le fichier que vous choisissez, sur votre
+ordinateur.
+
 L'étiquette posée sur vos messages envoyés peut être synchronisée par
 Thunderbird avec votre serveur de messagerie.

@@ -233,6 +233,16 @@ async function arSnooze(ids, days) {
   return count;
 }
 
+/* Ajoute les suivis lus dans un fichier. Un message déjà présent, en
+   attente ou clos, n'est pas modifié. Renvoie le nombre d'ajouts. */
+function arAddImported(entries) {
+  return arUpdateTracked(tracked => {
+    const added = entries.filter(e => !Object.hasOwn(tracked, e.headerMessageId));
+    for (const entry of added) tracked[entry.headerMessageId] = entry;
+    return added.length;
+  });
+}
+
 function arNeedsTag(entry) {
   return entry.state === "waiting" && !entry.tagged;
 }
@@ -244,9 +254,10 @@ async function arRetagPending() {
   const settings = await arGetSettings();
   const pending = Object.values(await arGetTracked()).filter(arNeedsTag);
 
-  for (const { headerMessageId, sentAt, trackedAt } of pending) {
+  for (const { headerMessageId, sentAt, trackedAt, importedAt } of pending) {
     const applied = await arApplyTag(headerMessageId, true, settings);
-    const giveUp = Date.now() - (trackedAt || sentAt) >= AR_RETAG_TIMEOUT;
+    const since = importedAt || trackedAt || sentAt;
+    const giveUp = Date.now() - since >= AR_RETAG_TIMEOUT;
     if (!applied && !giveUp) continue;
 
     const stillWaiting = await arUpdateTracked(tracked => {
@@ -733,6 +744,44 @@ const AR_COMMANDS = {
     await arEnsureTag(saved);
     await arScheduleSweep(saved);
     return { ok: true };
+  },
+
+  async exportData() {
+    const { version } = messenger.runtime.getManifest();
+    const data = arBuildExport(
+      await arGetTracked(), await arGetSettings(), version, Date.now()
+    );
+    return { ok: true, data };
+  },
+
+  /* `text` : contenu du fichier choisi. Rien n'est écrit s'il est refusé. */
+  async importData({ text, withSettings }) {
+    const file = arReadExport(text, Date.now());
+    if (file.error) return { ok: false, error: file.error };
+
+    const added = await arAddImported(file.entries);
+    const current = await arGetSettings();
+    let rejectedSettings = 0;
+    if (withSettings) {
+      const { settings, rejected } = arCheckSettings(file.settings, current);
+      rejectedSettings = rejected;
+      await AR_COMMANDS.saveSettings({ settings });
+    } else {
+      await arEnsureTag(current);
+    }
+    await arUpdateBadge();
+
+    // Retrouver chaque message peut être long : ne pas faire attendre la
+    // page. Si la pose est interrompue, la vérification suivante la reprend.
+    arRetagPending().catch(e => arWarn("pose des étiquettes échouée", e));
+
+    return {
+      ok: true,
+      added,
+      known: file.entries.length - added,
+      ignored: file.ignored,
+      rejectedSettings
+    };
   }
 };
 

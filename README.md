@@ -13,7 +13,7 @@ suivantes tant que les API utilisées ne changent pas.
 2. Menu ☰ → **Modules complémentaires et thèmes**.
 3. Cliquez sur la roue dentée en haut à droite → **Installer un module
    depuis un fichier…**
-4. Choisissez `attente-reponse-1.2.0.xpi`.
+4. Choisissez `attente-reponse-1.3.0.xpi`.
 5. Acceptez les autorisations demandées.
 
 ## Mettre à jour
@@ -83,6 +83,27 @@ Le plus utile si vous constatez de fausses détections : cochez
 alors, uniquement quand une question a été repérée, si le message attend
 vraiment une réponse.
 
+## Exporter et importer
+
+En bas de la page des réglages. Sert à garder vos messages suivis quand
+vous changez d'ordinateur, ou quand l'identifiant de l'extension change.
+
+**Exporter…** enregistre un fichier `attente-reponse-AAAA-MM-JJ.json`. Il
+contient les messages en attente de réponse, avec leurs dates de rappel et
+leurs reports, et les réglages enregistrés. Les messages déjà répondus n'y
+sont pas.
+
+**Attention :** l'objet des messages et les adresses des destinataires sont
+écrits en clair dans ce fichier. Conservez-le en lieu sûr, et supprimez-le
+quand il ne sert plus.
+
+**Importer…** ajoute les messages du fichier à votre liste. Un message qui
+s'y trouve déjà, en attente ou répondu, n'est pas modifié. Décochez
+« Reprendre aussi les réglages du fichier » pour garder vos réglages
+actuels. Un fichier abîmé est refusé, sans rien changer. L'étiquette est
+posée ensuite, dès que le message envoyé est retrouvé. Une réponse arrivée
+depuis l'export est repérée à la vérification suivante.
+
 ## Permissions
 
 | Permission | Utilité |
@@ -137,18 +158,24 @@ sert à la période de test. Avant de publier, remplacez-le dans
 adaptant `gcherot` à votre pseudo sur addons.thunderbird.net. Une fois
 l'extension publiée, l'identifiant ne doit plus jamais changer.
 
-Avec ce nouvel identifiant, Thunderbird verra une autre extension : les
-suivis et les réglages de la version de test ne seront pas repris. Mieux
-vaut donc changer d'identifiant quand peu de messages sont en attente.
-Désinstallez alors la version de test, pour ne pas avoir les deux.
+Avec ce nouvel identifiant, Thunderbird verra une autre extension, dont la
+liste est vide. Pour garder vos suivis et vos réglages :
+
+1. Dans les réglages de l'ancienne extension, cliquez sur **Exporter…**.
+2. Installez la nouvelle extension.
+3. Dans ses réglages, cliquez sur **Importer…** et choisissez le fichier.
+4. Vérifiez la liste, puis supprimez l'ancienne extension.
+
+Ne laissez pas les deux actives : chaque message serait suivi et rappelé
+deux fois, et chacune modifierait la même étiquette.
 
 Pour construire le `.xpi`, compressez le **contenu** du dossier (pas le
 dossier lui-même), sans `README.md` ni fichiers cachés :
 
 ```
 cd attente-reponse-source
-rm -f ../attente-reponse-1.2.0.xpi
-zip -r -X ../attente-reponse-1.2.0.xpi . -x README.md '.*' '*/.*'
+rm -f ../attente-reponse-1.3.0.xpi
+zip -r -X ../attente-reponse-1.3.0.xpi . -x README.md '.*' '*/.*'
 ```
 
 Pour un dépôt public, le code est déjà lisible tel quel : pas de
@@ -181,11 +208,12 @@ projet, et ne l'a pas approuvé.
 | `manifest.json` | déclaration de l'extension et permissions |
 | `analyzer.js` | isolement du texte propre à l'utilisateur, détection de la question |
 | `background.js` | suivi, étiquetage, détection des réponses, rappels |
+| `transfer.js` | contenu du fichier d'export, vérification d'un fichier importé |
 | `common.js` | délais, reports, accords et clés de stockage, partagés entre les pages |
 | `popup.html` / `popup.js` | liste des messages suivis |
 | `reminder.html` / `reminder.js` | fenêtre de rappel |
 | `confirm.html` / `confirm.js` | confirmation après envoi |
-| `options.html` / `options.js` | réglages |
+| `options.html` / `options.js` | réglages, export et import |
 | `ui.js` | liste des messages suivis et choix du report, partagés par `popup` et `reminder` |
 | `common.css` | style partagé |
 | `icons/` | icônes |

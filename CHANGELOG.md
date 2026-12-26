@@ -1,5 +1,28 @@
 # Journal des modifications
 
+## 1.3.0
+
+**En bref.** Vous pouvez enregistrer vos messages suivis dans un fichier,
+puis les reprendre sur un autre ordinateur ou dans une nouvelle
+installation de l'extension. Les deux boutons sont en bas des réglages.
+
+**Exporter**
+
+- Le fichier contient les messages en attente de réponse, leurs dates de
+  rappel, leurs reports et vos réglages.
+- L'objet des messages et les adresses des destinataires y sont lisibles
+  par toute personne qui ouvre le fichier : conservez-le en lieu sûr.
+
+**Importer**
+
+- Les messages du fichier s'ajoutent à votre liste. Ceux qui y sont déjà
+  ne changent pas, même si vous importez deux fois le même fichier.
+- Vous choisissez de reprendre ou non les réglages du fichier.
+- Un fichier abîmé, ou qui ne vient pas de l'extension, est refusé : rien
+  n'est changé, et un message explique pourquoi.
+- Une réponse reçue depuis l'export est retrouvée à la vérification
+  suivante.
+
 ## 1.2.0
 
 **En bref.** L'extension repère mieux vos questions et les réponses
